@@ -28,13 +28,74 @@ class AsymmetricEngine:
         if isinstance(key_size, bool) or not isinstance(key_size, int) or key_size < MIN_RSA_KEY_BITS:
             raise ValueError(f"RSA key size must be at least {MIN_RSA_KEY_BITS} bits")
 
+    # PEM headers that indicate the private key payload is encrypted and
+    # therefore *requires* a non-empty passphrase to deserialise.
+    _ENCRYPTED_PEM_HEADERS = (
+        "-----BEGIN ENCRYPTED PRIVATE KEY-----",   # PKCS#8 AES/scrypt/3DES wrapped
+        "-----BEGIN ENCRYPTED RSA PRIVATE KEY-----",  # rare OpenSSL variant
+    )
+
     @staticmethod
     def _import_rsa_key(key_pem: str, passphrase: str | None = None) -> RSA.RsaKey:
+        """Import an RSA key from PEM, transparently handling all common formats:
+
+        * ``-----BEGIN RSA PRIVATE KEY-----``        PKCS#1 (plain or legacy DEK-encrypted)
+        * ``-----BEGIN PRIVATE KEY-----``             PKCS#8 unencrypted
+        * ``-----BEGIN ENCRYPTED PRIVATE KEY-----``  PKCS#8 encrypted (AES-256/scrypt/3DES)
+        * ``-----BEGIN PUBLIC KEY-----``              SubjectPublicKeyInfo
+        * ``-----BEGIN RSA PUBLIC KEY-----``          PKCS#1 public key
+
+        When the PEM header signals an encrypted payload and no passphrase is
+        supplied the caller receives an actionable error instead of the opaque
+        ``RSA key format is not supported`` that pycryptodome raises internally.
+        """
         if not isinstance(key_pem, str) or not key_pem.strip():
             raise ValueError("RSA PEM key must be a non-empty string")
+
+        pem_stripped = key_pem.strip()
+
+        # Detect encrypted containers before attempting import so we can raise
+        # a user-friendly error immediately when no passphrase was provided.
+        is_encrypted_pem = any(
+            pem_stripped.startswith(hdr)
+            for hdr in AsymmetricEngine._ENCRYPTED_PEM_HEADERS
+        )
+        # Legacy PKCS#1 encrypted keys carry a Proc-Type header inside the PEM
+        # block rather than a different outer marker.
+        if not is_encrypted_pem and "Proc-Type: 4,ENCRYPTED" in pem_stripped:
+            is_encrypted_pem = True
+
+        if is_encrypted_pem and not passphrase:
+            raise ValueError(
+                "This private key is passphrase-protected (PKCS#8 / PKCS#1 encrypted). "
+                "Please provide the passphrase used when the key was generated."
+            )
+
+        # Pycryptodome's import_key accepts passphrase as str or bytes.
+        # Normalise to bytes so behaviour is consistent across versions.
+        passphrase_bytes: bytes | None = None
+        if passphrase:
+            passphrase_bytes = (
+                passphrase if isinstance(passphrase, bytes)
+                else passphrase.encode("utf-8")
+            )
+
         try:
-            rsa_key = RSA.import_key(key_pem.strip(), passphrase=passphrase)
+            rsa_key = RSA.import_key(pem_stripped, passphrase=passphrase_bytes)
         except (ValueError, IndexError, TypeError) as exc:
+            # Re-raise with a message that is useful to end-users and log pipelines.
+            msg = str(exc)
+            if "RSA key format is not supported" in msg or "not supported" in msg.lower():
+                if is_encrypted_pem:
+                    raise ValueError(
+                        "Incorrect passphrase for this encrypted private key."
+                    ) from exc
+                raise ValueError(
+                    "RSA key format is not supported. "
+                    "Accepted formats: PKCS#1 (BEGIN RSA PRIVATE KEY), "
+                    "PKCS#8 plain (BEGIN PRIVATE KEY), "
+                    "PKCS#8 encrypted (BEGIN ENCRYPTED PRIVATE KEY)."
+                ) from exc
             raise ValueError(f"Invalid RSA key or passphrase: {exc}") from exc
 
         if rsa_key.size_in_bits() < MIN_RSA_KEY_BITS:

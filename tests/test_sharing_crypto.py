@@ -104,6 +104,72 @@ class TestAsymmetricEngine:
                 wrapped, kp["private_key_pem"], passphrase="wrong-passphrase"
             )
 
+    def test_pkcs8_encrypted_key_requires_passphrase(self):
+        """PKCS#8 encrypted key without passphrase gives actionable error."""
+        kp = AsymmetricEngine.generate_keypair(key_size=2048, passphrase="secret")
+        assert "-----BEGIN ENCRYPTED PRIVATE KEY-----" in kp["private_key_pem"]
+
+        # Encrypt something with the public key so we have valid ciphertext
+        sym_key = os.urandom(32)
+        encrypted = AsymmetricEngine.encrypt_with_public_key(sym_key, kp["public_key_pem"])
+
+        # No passphrase → must raise with "passphrase-protected" in the message
+        with pytest.raises(ValueError, match="passphrase-protected"):
+            AsymmetricEngine.decrypt_with_private_key(encrypted, kp["private_key_pem"], passphrase=None)
+
+    def test_pkcs8_encrypted_key_wrong_passphrase_gives_clear_error(self):
+        """Wrong passphrase for PKCS#8 encrypted key gives 'Incorrect passphrase' error."""
+        kp = AsymmetricEngine.generate_keypair(key_size=2048, passphrase="correct_pass")
+        sym_key = os.urandom(32)
+        encrypted = AsymmetricEngine.encrypt_with_public_key(sym_key, kp["public_key_pem"])
+
+        with pytest.raises(ValueError, match="Incorrect passphrase"):
+            AsymmetricEngine.decrypt_with_private_key(
+                encrypted, kp["private_key_pem"], passphrase="wrong_pass"
+            )
+
+    def test_pkcs8_encrypted_key_roundtrip_with_correct_passphrase(self):
+        """Full encrypt/decrypt roundtrip works with PKCS#8 encrypted key + correct passphrase."""
+        kp = AsymmetricEngine.generate_keypair(key_size=2048, passphrase="my_secure_pass")
+        payload = os.urandom(32)
+
+        encrypted = AsymmetricEngine.encrypt_with_public_key(payload, kp["public_key_pem"])
+        decrypted = AsymmetricEngine.decrypt_with_private_key(
+            encrypted, kp["private_key_pem"], passphrase="my_secure_pass"
+        )
+        assert decrypted == payload
+
+    def test_full_share_flow_with_pkcs8_passphrase_protected_recipient_key(self):
+        """End-to-end share package roundtrip using PKCS#8 encrypted recipient key."""
+        recipient_kp = AsymmetricEngine.generate_keypair(key_size=2048, passphrase="vault_pass")
+        file_bytes = b"secret recipe data for kemang branch"
+
+        pkg = ShareCryptoManager.create_share_package(
+            original_file_bytes=file_bytes,
+            cipher_type="AES",
+            recipient_public_key_pem=recipient_kp["public_key_pem"],
+            file_id=99,
+            share_request_id=42,
+        )
+
+        # Decrypt with correct passphrase — must succeed
+        result = ShareCryptoManager.decrypt_shared_payload(
+            reencrypted_ciphertext=pkg["reencrypted_ciphertext"],
+            armored_text=pkg["armored_oob_package"],
+            recipient_private_key_pem=recipient_kp["private_key_pem"],
+            passphrase="vault_pass",
+        )
+        assert result["plaintext"] == file_bytes
+
+        # Decrypt with no passphrase — must fail with actionable error
+        with pytest.raises(ValueError, match="passphrase-protected"):
+            ShareCryptoManager.decrypt_shared_payload(
+                reencrypted_ciphertext=pkg["reencrypted_ciphertext"],
+                armored_text=pkg["armored_oob_package"],
+                recipient_private_key_pem=recipient_kp["private_key_pem"],
+                passphrase=None,
+            )
+
     def test_corrupted_ciphertext_and_wrong_key_rejected(
         self, recipient_keypair_2048, other_keypair_2048
     ):
