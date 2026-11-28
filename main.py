@@ -12,7 +12,7 @@ from core.storage_client import BUCKET_ENCRYPTED, get_storage
 from database import Base, engine, get_db, init_db
 from models.user import User
 from models.vault_file import VaultFile
-from routers import auth_router, vault_router
+from routers import auth_router, share_router, vault_router
 
 
 @asynccontextmanager
@@ -42,6 +42,7 @@ templates.env.globals["get_flashed_messages"] = get_flashed_messages
 # Mount API routers
 app.include_router(auth_router.router)
 app.include_router(vault_router.router)
+app.include_router(share_router.router)
 
 
 def get_optional_user(request: Request, db: Session) -> Optional[User]:
