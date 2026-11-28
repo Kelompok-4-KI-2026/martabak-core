@@ -12,24 +12,48 @@
                     Registri arsip <em>terenkripsi</em>
                 </h1>
                 <p style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 14px; color: var(--ink-muted); margin-top: 0.25rem;">
-                    Hanya aset milik Anda yang tampil di sini.
+                    Brankas aset kriptografi waralaba, pertukaran resep rahasia, dan verifikasi identitas cabang.
                 </p>
             </div>
 
-            <!-- Asymmetric summary: angka besar + fakta kompak -->
-            <div style="display: flex; align-items: center; gap: 1.5rem; background: var(--ink-2); border: 1px solid #3a2c24; padding: 0.85rem 1.25rem; border-radius: 2px;">
+            <!-- Asymmetric summary: angka besar + status RSA + aksi cepat -->
+            <div style="display: flex; align-items: center; gap: 1.25rem; background: var(--ink-2); border: 1px solid #3a2c24; padding: 0.85rem 1.25rem; border-radius: 2px; flex-wrap: wrap;">
+                <!-- Total Berkas Saya -->
                 <div style="display: flex; align-items: baseline; gap: 0.5rem; border-right: 1px solid #3a2c24; padding-right: 1.25rem;">
-                    <span style="font-family: 'Young Serif', Georgia, serif; font-size: 2.5rem; line-height: 1; color: var(--accent-ink);">
+                    <span id="header-vault-count" style="font-family: 'Young Serif', Georgia, serif; font-size: 2.35rem; line-height: 1; color: var(--accent-ink);">
                         {{ files|length if files else 0 }}
                     </span>
                     <span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--ink-muted);">
-                        aset
+                        aset saya
                     </span>
                 </div>
-                <div style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 12px; color: var(--ink-muted); line-height: 1.8;">
-                    <div>default: <span style="color: var(--ink-primary);">AES-256-CBC</span></div>
-                    <div>kebijakan: <span style="color: var(--ink-primary);">no ECB</span></div>
-                    <div>node: <span style="color: var(--ink-primary);">{{ user.username if user else 'OUTLET' }}</span></div>
+
+                <!-- Info Node & RSA Status -->
+                <div style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11.5px; color: var(--ink-muted); line-height: 1.7; border-right: 1px solid #3a2c24; padding-right: 1.25rem;">
+                    <div>node: <span style="color: var(--ink-primary);">{{ user.outlet_name if user and user.outlet_name else (user.username if user else 'OUTLET') }}</span></div>
+                    <div>rsa-asymmetric: 
+                        {% if user and user.public_key_pem %}
+                        <span style="color: #5fa968; font-weight: 600;">TERDAFTAR</span>
+                        {% else %}
+                        <span style="color: var(--accent-ink); font-weight: 600;">BELUM AKTIF</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Aksi Cepat Tugas 2 -->
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button type="button" onclick="openKeypairModal()"
+                            style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; padding: 0.45rem 0.75rem; background: var(--choco); color: var(--ink-primary); border: 1px solid #4a3426; border-radius: 2px; cursor: pointer; transition: background 0.15s;"
+                            onmouseover="this.style.background='#4a3426'" onmouseout="this.style.background='var(--choco)'"
+                            title="Kelola Pasangan Kunci RSA">
+                        Kunci RSA
+                    </button>
+                    <button type="button" onclick="openUnlockModal()"
+                            style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; padding: 0.45rem 0.75rem; background: var(--accent); color: var(--accent-text); border: 1px solid var(--accent-dk); border-radius: 2px; cursor: pointer; transition: transform 0.12s;"
+                            onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform='none'"
+                            title="Buka Berkas yang Diterima via WhatsApp/Email">
+                        Buka Token OOB
+                    </button>
                 </div>
             </div>
         </div>
@@ -42,7 +66,9 @@
         <aside class="lg:col-span-5 paper border border-rule p-6 sm:p-7 flex flex-col gap-6">
             <div style="border-bottom: 1px solid var(--rule); padding-bottom: 0.75rem;">
                 <h2 style="font-family: 'Young Serif', Georgia, serif; font-size: 1.15rem; color: var(--paper-primary);">Enkripsi &amp; simpan aset</h2>
-                <p style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13px; color: var(--paper-muted); margin-top: 0.2rem;">Upload dokumen, pilih cipher, lalu simpan ke vault.</p>
+                <p style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13px; color: var(--paper-muted); margin-top: 0.2rem;">
+                    Upload dokumen franchise, pilih cipher simetris, lalu amankan ke vault.
+                </p>
             </div>
 
             <form id="upload-form" action="/api/v1/vault/upload" method="POST" enctype="multipart/form-data" class="space-y-5">
@@ -132,32 +158,71 @@
             </form>
         </aside>
 
-        <!-- ────  RIGHT: TABEL LEDGER (7 KOLOM)  ──── -->
+        <!-- ────  RIGHT: TABBED LEDGER INTERFACE (7 KOLOM)  ──── -->
         <main class="lg:col-span-7 paper border border-rule flex flex-col">
 
-            <!-- Header tabel + filter -->
-            <div style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--rule); display: flex; flex-direction: column; gap: 0.75rem;">
-                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
-                    <div>
-                        <h2 style="font-family: 'Young Serif', Georgia, serif; font-size: 1.1rem; color: var(--paper-primary);">Arsip vault</h2>
-                        <span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted);">{{ files|length if files else 0 }} rekaman</span>
-                    </div>
+            <!-- Tab Navigation Bar -->
+            <div style="border-bottom: 1px solid var(--rule); background: var(--cream-2); padding: 0 0.5rem; overflow-x: auto; display: flex; align-items: center; justify-content: space-between;">
+                <div class="flex items-center" role="tablist">
+                    <!-- Tab 1: Berkas Saya -->
+                    <button type="button" role="tab" id="tab-btn-vault" onclick="switchLedgerTab('vault')" class="ledger-tab-btn active" aria-selected="true">
+                        <span>Berkas Saya</span>
+                        <span class="badge-count" id="badge-my-vault">{{ files|length if files else 0 }}</span>
+                    </button>
 
-                    <!-- Filter input -->
-                    <div>
-                        <label for="vault-search" class="sr-only">Filter rekaman</label>
-                        <input
-                            type="text"
-                            id="vault-search"
-                            placeholder="Filter rekaman..."
-                            style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 12px; background: var(--cream-2); border: 1px solid var(--rule); color: var(--paper-primary); padding: 0.35rem 0.65rem; outline: none; border-radius: 2px;"
-                        >
-                    </div>
+                    <!-- Tab 2: Katalog Waralaba -->
+                    <button type="button" role="tab" id="tab-btn-catalog" onclick="switchLedgerTab('catalog')" class="ledger-tab-btn" aria-selected="false">
+                        <span>Katalog Waralaba</span>
+                        <span class="badge-count" id="badge-catalog">0</span>
+                    </button>
+
+                    <!-- Tab 3: Permintaan Masuk -->
+                    <button type="button" role="tab" id="tab-btn-incoming" onclick="switchLedgerTab('incoming')" class="ledger-tab-btn" aria-selected="false">
+                        <span>Permintaan Masuk</span>
+                        <span class="badge-count" id="badge-incoming">0</span>
+                    </button>
+
+                    <!-- Tab 4: Permintaan Keluar & Berkas Terbagi -->
+                    <button type="button" role="tab" id="tab-btn-outgoing" onclick="switchLedgerTab('outgoing')" class="ledger-tab-btn" aria-selected="false">
+                        <span>Berkas Dibagikan</span>
+                        <span class="badge-count" id="badge-outgoing">0</span>
+                    </button>
+                </div>
+
+                <!-- Tombol Refresh Ringkas -->
+                <button type="button" onclick="refreshCurrentTab()" style="background: none; border: none; padding: 0.5rem; cursor: pointer; color: var(--paper-muted);" title="Muat Ulang Data">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <polyline points="23 4 23 10 17 10"/>
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Header Filter & Search -->
+            <div style="padding: 0.85rem 1.25rem; border-bottom: 1px solid var(--rule); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+                <div>
+                    <h2 id="ledger-section-title" style="font-family: 'Young Serif', Georgia, serif; font-size: 1.1rem; color: var(--paper-primary);">
+                        Arsip vault saya
+                    </h2>
+                    <span id="ledger-section-subtitle" style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted);">
+                        {{ files|length if files else 0 }} rekaman tersimpan
+                    </span>
+                </div>
+
+                <!-- Filter input -->
+                <div>
+                    <label for="vault-search" class="sr-only">Filter rekaman</label>
+                    <input
+                        type="text"
+                        id="vault-search"
+                        placeholder="Filter tabel..."
+                        style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 12px; background: var(--cream-2); border: 1px solid var(--rule); color: var(--paper-primary); padding: 0.35rem 0.65rem; outline: none; border-radius: 2px;"
+                    >
                 </div>
             </div>
 
-            <!-- Tabel ledger -->
-            <div class="overflow-x-auto">
+            <!-- ─── TAB 1 PANEL: TABEL BERKAS SAYA (ORIGINAL VAULT) ─── -->
+            <div id="panel-vault" class="overflow-x-auto">
                 <table class="ledger-table" id="vault-table">
                     <thead>
                         <tr>
@@ -263,20 +328,104 @@
                 </table>
             </div>
 
+            <!-- ─── TAB 2 PANEL: KATALOG WARALABA ─── -->
+            <div id="panel-catalog" class="overflow-x-auto hidden">
+                <table class="ledger-table" id="catalog-table">
+                    <thead>
+                        <tr>
+                            <th>Dokumen</th>
+                            <th>Pemilik &amp; Outlet</th>
+                            <th>Kategori</th>
+                            <th>Cipher</th>
+                            <th>Status Akses</th>
+                            <th style="text-align: right;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="catalog-tbody">
+                        <tr>
+                            <td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--paper-muted); font-size: 13px;">
+                                Memuat katalog dokumen waralaba...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- ─── TAB 3 PANEL: PERMINTAAN MASUK ─── -->
+            <div id="panel-incoming" class="overflow-x-auto hidden">
+                <table class="ledger-table" id="incoming-table">
+                    <thead>
+                        <tr>
+                            <th>Pemohon &amp; Outlet</th>
+                            <th>Berkas Diminta</th>
+                            <th>Alasan Bisnis</th>
+                            <th>Kunci RSA</th>
+                            <th>Status</th>
+                            <th style="text-align: right;">Tindakan</th>
+                        </tr>
+                    </thead>
+                    <tbody id="incoming-tbody">
+                        <tr>
+                            <td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--paper-muted); font-size: 13px;">
+                                Memuat permintaan masuk...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- ─── TAB 4 PANEL: BERKAS DIBAGIKAN & PERMINTAAN KELUAR ─── -->
+            <div id="panel-outgoing" class="overflow-x-auto hidden">
+                <table class="ledger-table" id="outgoing-table">
+                    <thead>
+                        <tr>
+                            <th>Dokumen</th>
+                            <th>Pemilik</th>
+                            <th>Alasan Diajukan</th>
+                            <th>Status Izin</th>
+                            <th>Kedaluwarsa</th>
+                            <th style="text-align: right;">Akses</th>
+                        </tr>
+                    </thead>
+                    <tbody id="outgoing-tbody">
+                        <tr>
+                            <td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--paper-muted); font-size: 13px;">
+                                Memuat berkas bersama...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
             <!-- Footer tabel -->
             <div style="padding: 0.6rem 1rem; border-top: 1px solid var(--rule); font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted); display: flex; justify-content: space-between; align-items: center;">
                 <span>Total: <span id="row-count">{{ files|length if files else 0 }}</span> rekaman</span>
-                <span>node terautentikasi</span>
+                <span id="ledger-status-tag">node terautentikasi</span>
             </div>
         </main>
 
     </div>
 </div>
+
+<!-- Modal-modal Tugas 2 -->
+{% include "share_modals.html" %}
+
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
-    // ── Hints kategori ──────────────────────────────────────────────────
+    // ══════════════════════════════════════════════════════════════════════
+    // 1. STATE & GLOBAL VARIABLES
+    // ══════════════════════════════════════════════════════════════════════
+    let currentTab = 'vault';
+    let currentUserHasPublicKey = {{ 'true' if (user and user.public_key_pem) else 'false' }};
+    let lastGeneratedPrivateKey = '';
+    let currentArmoredPackageForDispatch = '';
+    let currentDispatchTargetRequester = '';
+
+    // ══════════════════════════════════════════════════════════════════════
+    // 2. FORM UPLOAD & ENCRYPT (TUGAS 1 PRESERVED)
+    // ══════════════════════════════════════════════════════════════════════
     const hints = {
         personal_data: 'Catatan identitas mitra, data kontak, perjanjian hukum.',
         id_scan:       'Fotokopi KTP, NPWP, atau dokumen izin usaha.',
@@ -292,7 +441,6 @@
         categoryHint.textContent = hints[fileTypeSelect.value] || '';
     }
 
-    // ── Drag & Drop ──────────────────────────────────────────────────
     const dropZone = document.getElementById('drop-zone');
     const fileInput = document.getElementById('file');
     const selectedFilename = document.getElementById('selected-filename');
@@ -322,7 +470,6 @@
         });
     }
 
-    // ── Form Submit Feedback ──────────────────────────────────────────
     const uploadForm = document.getElementById('upload-form');
     if (uploadForm) {
         uploadForm.addEventListener('submit', () => {
@@ -334,15 +481,18 @@
         });
     }
 
-    // ── Filter ledger ──────────────────────────────────────────────────
+    // Filter pencarian tabel aktif
     const searchInput = document.getElementById('vault-search');
     if (searchInput) {
         searchInput.addEventListener('input', function() {
             const query = this.value.toLowerCase().trim();
-            const rows = document.querySelectorAll('#vault-tbody .vault-row');
+            const activeTableBody = document.querySelector(`#panel-${currentTab} tbody`);
+            if (!activeTableBody) return;
+            const rows = activeTableBody.querySelectorAll('tr');
             let matchCount = 0;
 
             rows.forEach(row => {
+                if (row.id === 'empty-row') return;
                 const text = row.textContent.toLowerCase();
                 const matched = text.includes(query);
                 row.style.display = matched ? '' : 'none';
@@ -353,5 +503,787 @@
             if (countEl) countEl.textContent = matchCount;
         });
     }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // 3. TAB NAVIGATION CONTROLLER (TUGAS 2)
+    // ══════════════════════════════════════════════════════════════════════
+    function switchLedgerTab(tabName) {
+        currentTab = tabName;
+        const tabs = ['vault', 'catalog', 'incoming', 'outgoing'];
+        
+        tabs.forEach(t => {
+            const btn = document.getElementById(`tab-btn-${t}`);
+            const panel = document.getElementById(`panel-${t}`);
+            if (btn && panel) {
+                if (t === tabName) {
+                    btn.classList.add('active');
+                    btn.setAttribute('aria-selected', 'true');
+                    panel.classList.remove('hidden');
+                } else {
+                    btn.classList.remove('active');
+                    btn.setAttribute('aria-selected', 'false');
+                    panel.classList.add('hidden');
+                }
+            }
+        });
+
+        // Perbarui judul & data
+        const titleEl = document.getElementById('ledger-section-title');
+        const subtitleEl = document.getElementById('ledger-section-subtitle');
+
+        if (tabName === 'vault') {
+            titleEl.textContent = 'Arsip vault saya';
+            const count = document.querySelectorAll('#vault-tbody .vault-row').length;
+            subtitleEl.textContent = `${count} rekaman tersimpan`;
+            document.getElementById('row-count').textContent = count;
+        } else if (tabName === 'catalog') {
+            titleEl.textContent = 'Katalog arsip waralaba';
+            subtitleEl.textContent = 'Aset terenkripsi dari outlet lain yang dapat dimohon';
+            loadCatalogData();
+        } else if (tabName === 'incoming') {
+            titleEl.textContent = 'Permintaan akses masuk';
+            subtitleEl.textContent = 'Permohonan mitra untuk mengakses berkas milik Anda';
+            loadIncomingRequests();
+        } else if (tabName === 'outgoing') {
+            titleEl.textContent = 'Berkas dibagikan & permohonan keluar';
+            subtitleEl.textContent = 'Status permohonan Anda dan berkas yang siap didekripsi';
+            loadOutgoingAndGrants();
+        }
+
+        if (searchInput) searchInput.value = '';
+    }
+
+    function refreshCurrentTab() {
+        if (currentTab === 'vault') {
+            window.location.reload();
+        } else {
+            switchLedgerTab(currentTab);
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // 4. REST DATA LOADERS (FETCH & RENDER)
+    // ══════════════════════════════════════════════════════════════════════
+
+    // ── Tab 2: Katalog Waralaba ─────────────────────────────────────────
+    async function loadCatalogData() {
+        const tbody = document.getElementById('catalog-tbody');
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--paper-muted); font-size: 13px;">Memuat katalog...</td></tr>';
+        
+        try {
+            const res = await fetch('/api/v1/share/catalog');
+            if (!res.ok) throw new Error('Gagal memuat katalog');
+            const items = await res.json();
+            
+            document.getElementById('badge-catalog').textContent = items.length;
+            document.getElementById('row-count').textContent = items.length;
+
+            if (items.length === 0) {
+                tbody.innerHTML = `
+                    <tr id="empty-row">
+                        <td colspan="6" style="padding: 3rem 1.5rem; text-align: center; color: var(--paper-muted);">
+                            <span style="font-family: 'Young Serif', Georgia, serif; font-size: 1.05rem; color: var(--paper-primary); display: block; margin-bottom: 0.35rem;">Belum ada dokumen dari outlet lain</span>
+                            Semua dokumen yang tampil saat ini hanya berada di brankas Anda sendiri.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            let html = '';
+            items.forEach(item => {
+                let statusBadge = '<span class="status-pill" style="background:#f3efe6; border:1px solid var(--rule); color:var(--paper-muted);">TIDAK ADA PERMOHONAN</span>';
+                let actionBtn = `
+                    <button type="button" onclick="openRequestAccessModal(${item.file_id}, '${escapeHtml(item.original_filename)}', '${escapeHtml(item.owner_outlet_name || item.owner_username)}', '${item.cipher_used}')"
+                            style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; color: var(--accent-dk); text-decoration: underline; background: none; border: none; cursor: pointer;">
+                        Minta Akses
+                    </button>`;
+
+                if (item.my_request_status === 'PENDING') {
+                    statusBadge = '<span class="status-pill status-pending">MENUNGGU PERSETUJUAN</span>';
+                    actionBtn = '<span style="font-family: \'Martian Mono\', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted);">Terkirim</span>';
+                } else if (item.my_request_status === 'APPROVED') {
+                    statusBadge = '<span class="status-pill status-approved">DISETUJUI</span>';
+                    actionBtn = `
+                        <button type="button" onclick="openUnlockModal()"
+                                style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; color: var(--ok); text-decoration: underline; background: none; border: none; cursor: pointer;">
+                            Buka Berkas
+                        </button>`;
+                } else if (item.my_request_status === 'REJECTED') {
+                    statusBadge = '<span class="status-pill status-rejected">DITOLAK</span>';
+                } else if (item.my_request_status === 'REVOKED') {
+                    statusBadge = '<span class="status-pill status-revoked">DICABUT</span>';
+                }
+
+                html += `
+                    <tr>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="color: var(--paper-muted); flex-shrink: 0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                <span style="font-weight: 500; color: var(--paper-primary);">${escapeHtml(item.original_filename)}</span>
+                            </div>
+                        </td>
+                        <td style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13px; color: var(--paper-muted);">
+                            <strong style="color: var(--paper-primary);">${escapeHtml(item.owner_outlet_name || item.owner_username)}</strong>
+                            <div style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 10px;">@${escapeHtml(item.owner_username)}</div>
+                        </td>
+                        <td style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13px; color: var(--paper-muted);">
+                            ${escapeHtml(item.file_type.replace('_', ' '))}
+                        </td>
+                        <td><span class="cipher-tag">${item.cipher_used}</span></td>
+                        <td>${statusBadge}</td>
+                        <td style="text-align: right; white-space: nowrap;">${actionBtn}</td>
+                    </tr>`;
+            });
+            tbody.innerHTML = html;
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:2rem; color:var(--err-paper);">${err.message}</td></tr>`;
+        }
+    }
+
+    // ── Tab 3: Permintaan Masuk ────────────────────────────────────────
+    async function loadIncomingRequests() {
+        const tbody = document.getElementById('incoming-tbody');
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--paper-muted); font-size: 13px;">Memuat permintaan masuk...</td></tr>';
+
+        try {
+            const res = await fetch('/api/v1/share/requests/incoming');
+            if (!res.ok) throw new Error('Gagal memuat permintaan masuk');
+            const requests = await res.json();
+
+            const pendingCount = requests.filter(r => r.status === 'PENDING').length;
+            document.getElementById('badge-incoming').textContent = pendingCount;
+            document.getElementById('row-count').textContent = requests.length;
+
+            if (requests.length === 0) {
+                tbody.innerHTML = `
+                    <tr id="empty-row">
+                        <td colspan="6" style="padding: 3rem 1.5rem; text-align: center; color: var(--paper-muted);">
+                            <span style="font-family: 'Young Serif', Georgia, serif; font-size: 1.05rem; color: var(--paper-primary); display: block; margin-bottom: 0.35rem;">Tidak ada permohonan masuk</span>
+                            Belum ada mitra atau cabang lain yang meminta akses ke berkas Anda.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            let html = '';
+            requests.forEach(req => {
+                let statusBadge = `<span class="status-pill status-${req.status.toLowerCase()}">${req.status}</span>`;
+                let rsaBadge = req.requester_has_public_key 
+                    ? '<span style="font-family: \'Martian Mono\', ui-monospace, monospace; font-size: 10px; color: #5fa968;">TERSEDIA</span>' 
+                    : '<span style="font-family: \'Martian Mono\', ui-monospace, monospace; font-size: 10px; color: var(--err-paper);">TIDAK ADA</span>';
+
+                let actionHtml = '';
+                if (req.status === 'PENDING') {
+                    if (req.requester_has_public_key) {
+                        actionHtml = `
+                            <button type="button" onclick="approveShareRequest(${req.id}, '${escapeHtml(req.requester_outlet_name || req.requester_username)}', '${escapeHtml(req.original_filename)}')"
+                                    style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; color: #5fa968; text-decoration: underline; background: none; border: none; cursor: pointer; margin-right: 0.65rem;">
+                                Setujui
+                            </button>
+                            <button type="button" onclick="rejectShareRequest(${req.id})"
+                                    style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--err-paper); text-decoration: underline; background: none; border: none; cursor: pointer;">
+                                Tolak
+                            </button>`;
+                    } else {
+                        actionHtml = `<span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 10px; color: var(--err-paper);">Pemohon butuh RSA</span>`;
+                    }
+                } else if (req.status === 'APPROVED') {
+                    actionHtml = `
+                        <button type="button" onclick="revokeShareRequest(${req.id})"
+                                style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--err-paper); text-decoration: underline; background: none; border: none; cursor: pointer;">
+                            Cabut Akses
+                        </button>`;
+                } else {
+                    actionHtml = `<span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted);">&mdash;</span>`;
+                }
+
+                html += `
+                    <tr>
+                        <td>
+                            <strong style="color: var(--paper-primary);">${escapeHtml(req.requester_outlet_name || req.requester_username)}</strong>
+                            <div style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 10px; color: var(--paper-muted);">@${escapeHtml(req.requester_username)}</div>
+                        </td>
+                        <td>
+                            <span style="font-weight: 500; color: var(--paper-primary);">${escapeHtml(req.original_filename)}</span>
+                            <div style="font-size: 11px; color: var(--paper-muted);">${escapeHtml(req.file_type.replace('_', ' '))} &middot; <span class="cipher-tag">${req.cipher_used}</span></div>
+                        </td>
+                        <td style="max-width: 180px; font-size: 12.5px; color: var(--paper-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(req.reason || '')}">
+                            ${escapeHtml(req.reason || 'Tanpa keterangan')}
+                        </td>
+                        <td>${rsaBadge}</td>
+                        <td>${statusBadge}</td>
+                        <td style="text-align: right; white-space: nowrap;">${actionHtml}</td>
+                    </tr>`;
+            });
+            tbody.innerHTML = html;
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:2rem; color:var(--err-paper);">${err.message}</td></tr>`;
+        }
+    }
+
+    // ── Tab 4: Berkas Dibagikan & Permintaan Keluar ─────────────────────
+    async function loadOutgoingAndGrants() {
+        const tbody = document.getElementById('outgoing-tbody');
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--paper-muted); font-size: 13px;">Memuat berkas bersama...</td></tr>';
+
+        try {
+            const [outRes, grantRes] = await Promise.all([
+                fetch('/api/v1/share/requests/outgoing'),
+                fetch('/api/v1/share/grants')
+            ]);
+
+            if (!outRes.ok || !grantRes.ok) throw new Error('Gagal memuat status berbagi');
+            const outgoingRequests = await outRes.json();
+            const grants = await grantRes.json();
+
+            // Peta grant_id ke grant object
+            const grantsByReqId = {};
+            grants.forEach(g => { grantsByReqId[g.share_request_id] = g; });
+
+            document.getElementById('badge-outgoing').textContent = outgoingRequests.length;
+            document.getElementById('row-count').textContent = outgoingRequests.length;
+
+            if (outgoingRequests.length === 0) {
+                tbody.innerHTML = `
+                    <tr id="empty-row">
+                        <td colspan="6" style="padding: 3rem 1.5rem; text-align: center; color: var(--paper-muted);">
+                            <span style="font-family: 'Young Serif', Georgia, serif; font-size: 1.05rem; color: var(--paper-primary); display: block; margin-bottom: 0.35rem;">Belum ada permohonan keluar</span>
+                            Jelajahi Katalog Waralaba untuk mengajukan permohonan akses dokumen.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            let html = '';
+            outgoingRequests.forEach(req => {
+                let statusBadge = `<span class="status-pill status-${req.status.toLowerCase()}">${req.status}</span>`;
+                let expiresText = '&mdash;';
+                let actionBtn = `<span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted);">Menunggu</span>`;
+
+                const grant = grantsByReqId[req.id];
+                if (grant && grant.expires_at) {
+                    expiresText = new Date(grant.expires_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' });
+                }
+
+                if (req.status === 'APPROVED') {
+                    if (grant && grant.is_expired) {
+                        statusBadge = '<span class="status-pill status-revoked">KEDALUWARSA</span>';
+                        actionBtn = '<span style="font-family: \'Martian Mono\', ui-monospace, monospace; font-size: 11px; color: var(--err-paper);">Kedaluwarsa</span>';
+                    } else if (grant) {
+                        actionBtn = `
+                            <button type="button" onclick="openGrantDecryptModal(${grant.grant_id}, '${escapeHtml(grant.original_filename)}', '${escapeHtml(grant.owner_outlet_name || grant.owner_username)}')"
+                                    style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; color: #5fa968; text-decoration: underline; background: none; border: none; cursor: pointer;">
+                                Unduh Dekripsi
+                            </button>`;
+                    } else {
+                        actionBtn = `
+                            <button type="button" onclick="openUnlockModal()"
+                                    style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; color: var(--accent-dk); text-decoration: underline; background: none; border: none; cursor: pointer;">
+                                Masukkan Token
+                            </button>`;
+                    }
+                } else if (req.status === 'REJECTED') {
+                    actionBtn = '<span style="font-family: \'Martian Mono\', ui-monospace, monospace; font-size: 11px; color: var(--err-paper);">Ditolak</span>';
+                }
+
+                html += `
+                    <tr>
+                        <td>
+                            <strong style="color: var(--paper-primary);">${escapeHtml(req.original_filename)}</strong>
+                            <div style="font-size: 11px; color: var(--paper-muted);"><span class="cipher-tag">${req.cipher_used}</span> &middot; ${escapeHtml(req.file_type.replace('_', ' '))}</div>
+                        </td>
+                        <td>
+                            <span style="font-weight: 500; color: var(--paper-primary);">${escapeHtml(req.owner_outlet_name || req.owner_username)}</span>
+                            <div style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 10px; color: var(--paper-muted);">@${escapeHtml(req.owner_username)}</div>
+                        </td>
+                        <td style="max-width: 170px; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(req.reason || '')}">
+                            ${escapeHtml(req.reason || '&mdash;')}
+                        </td>
+                        <td>${statusBadge}</td>
+                        <td style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted);">${expiresText}</td>
+                        <td style="text-align: right; white-space: nowrap;">${actionBtn}</td>
+                    </tr>`;
+            });
+            tbody.innerHTML = html;
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; padding:2rem; color:var(--err-paper);">${err.message}</td></tr>`;
+        }
+    }
+
+    // ══════════════════════════════════════════════════════════════════════
+    // 5. MODAL WORKFLOWS & CRYPTO ACTIONS
+    // ══════════════════════════════════════════════════════════════════════
+
+    // ── Helper Escape HTML ──────────────────────────────────────────────
+    function escapeHtml(str) {
+        if (!str) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#039;');
+    }
+
+    // ── 5.1 Modal Kelola Kunci RSA ──────────────────────────────────────
+    function openKeypairModal() {
+        document.getElementById('keypair-modal').classList.remove('hidden');
+        checkMyPublicKeyStatus();
+    }
+    function closeKeypairModal() {
+        document.getElementById('keypair-modal').classList.add('hidden');
+    }
+
+    async function checkMyPublicKeyStatus() {
+        const pill = document.getElementById('rsa-status-pill');
+        const printEl = document.getElementById('rsa-fingerprint-display');
+        try {
+            const res = await fetch('/api/v1/share/public-key');
+            if (!res.ok) throw new Error();
+            const data = await res.json();
+            currentUserHasPublicKey = data.has_public_key;
+
+            if (data.has_public_key) {
+                pill.className = 'status-pill status-approved';
+                pill.textContent = 'TERDAFTAR DI SERVER';
+                // Tampilkan 2 baris awal dan akhir PEM
+                const lines = data.public_key_pem.trim().split('\n');
+                const snippet = lines.slice(0, 2).join(' ') + ' ... ' + lines.slice(-1).join('');
+                printEl.textContent = snippet;
+            } else {
+                pill.className = 'status-pill status-pending';
+                pill.textContent = 'BELUM TERDAFTAR';
+                printEl.textContent = 'Anda belum memiliki kunci publik. Bangkitkan di bawah untuk mulai menerima berkas.';
+            }
+        } catch (e) {
+            pill.className = 'status-pill status-rejected';
+            pill.textContent = 'GAGAL MEMERIKSA';
+        }
+    }
+
+    async function handleGenerateKeypair() {
+        const btn = document.getElementById('btn-generate-keypair');
+        const keySize = parseInt(document.getElementById('keygen-size').value, 10);
+        const passphrase = document.getElementById('keygen-passphrase').value.trim() || null;
+        
+        btn.disabled = true;
+        btn.innerHTML = '<svg class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10" stroke-opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10"/></svg><span>Membangkitkan RSA...</span>';
+
+        try {
+            const res = await fetch('/api/v1/share/generate-keypair', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    key_size: keySize,
+                    passphrase: passphrase,
+                    register_public_key: true
+                })
+            });
+
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Gagal generate RSA keypair');
+
+            lastGeneratedPrivateKey = data.private_key_pem;
+            document.getElementById('keygen-private-key-display').value = data.private_key_pem;
+            document.getElementById('keygen-result-area').classList.remove('hidden');
+
+            currentUserHasPublicKey = true;
+            checkMyPublicKeyStatus();
+            showToast(`Pasangan kunci RSA-${keySize} berhasil dibuat & kunci publik terdaftar!`, 'ok');
+        } catch (err) {
+            showToast(err.message, 'err');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Bangkitkan Kunci RSA &amp; Daftarkan Kunci Publik</span>';
+        }
+    }
+
+    function copyPrivateGeneratedKey() {
+        const text = document.getElementById('keygen-private-key-display').value;
+        if (!text) return;
+        navigator.clipboard.writeText(text).then(() => {
+            showToast('Kunci privat berhasil disalin ke clipboard!', 'ok');
+        });
+    }
+
+    function downloadPrivateGeneratedKey() {
+        const text = document.getElementById('keygen-private-key-display').value;
+        if (!text) return;
+        const blob = new Blob([text], { type: 'application/x-pem-file' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `martabak_core_rsa_private_${Date.now()}.pem`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Kunci privat diunduh (.pem)', 'ok');
+    }
+
+    async function handleRegisterManualPublicKey() {
+        const pem = document.getElementById('manual-public-key-input').value.trim();
+        if (!pem) {
+            showToast('Tempelkan teks kunci publik PEM terlebih dahulu', 'err');
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/v1/share/public-key', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ public_key_pem: pem })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Kunci publik tidak valid');
+
+            currentUserHasPublicKey = true;
+            checkMyPublicKeyStatus();
+            showToast('Kunci publik manual berhasil disimpan ke server!', 'ok');
+            document.getElementById('manual-public-key-input').value = '';
+        } catch (err) {
+            showToast(err.message, 'err');
+        }
+    }
+
+    // ── 5.2 Modal Permohonan Akses Berkas ──────────────────────────────
+    function openRequestAccessModal(fileId, filename, ownerName, cipher) {
+        document.getElementById('request-file-id').value = fileId;
+        document.getElementById('request-modal-filename').textContent = filename;
+        document.getElementById('request-modal-owner').textContent = ownerName;
+        document.getElementById('request-modal-cipher').textContent = cipher;
+        document.getElementById('request-reason').value = '';
+
+        const warnEl = document.getElementById('request-public-key-warning');
+        if (!currentUserHasPublicKey) {
+            warnEl.classList.remove('hidden');
+        } else {
+            warnEl.classList.add('hidden');
+        }
+
+        document.getElementById('request-access-modal').classList.remove('hidden');
+    }
+
+    function closeRequestAccessModal() {
+        document.getElementById('request-access-modal').classList.add('hidden');
+    }
+
+    async function submitShareRequest(e) {
+        e.preventDefault();
+        const fileId = parseInt(document.getElementById('request-file-id').value, 10);
+        const reason = document.getElementById('request-reason').value.trim();
+        const btn = document.getElementById('btn-submit-request');
+
+        btn.disabled = true;
+        btn.textContent = 'Mengirim...';
+
+        try {
+            const res = await fetch('/api/v1/share/request', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ file_id: fileId, reason: reason })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Gagal mengirim permohonan');
+
+            closeRequestAccessModal();
+            showToast('Permohonan akses berhasil dikirim ke pemilik berkas!', 'ok');
+            loadCatalogData();
+        } catch (err) {
+            showToast(err.message, 'err');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Kirim Permohonan';
+        }
+    }
+
+    // ── 5.3 Persetujuan & Modal Out-of-Band WhatsApp / Email ────────────
+    async function approveShareRequest(requestId, requesterName, filename) {
+        if (!confirm(`Setujui permohonan akses dari ${requesterName} untuk berkas "${filename}"?\n\nKunci simetris efemeral akan dibangkitkan dan dienkripsi dengan kunci publik pemohon.`)) {
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/v1/share/requests/${requestId}/approve`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ expires_in_hours: 168 }) // 7 hari
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Gagal menyetujui permohonan');
+
+            // Buka Modal Out-of-Band Dispatch
+            currentArmoredPackageForDispatch = data.armored_oob_package;
+            currentDispatchTargetRequester = requesterName;
+
+            document.getElementById('oob-target-requester').textContent = `${requesterName} (${filename})`;
+            document.getElementById('oob-armored-text').value = data.armored_oob_package;
+            document.getElementById('oob-dispatch-modal').classList.remove('hidden');
+
+            loadIncomingRequests();
+            showToast('Permohonan disetujui! Salin token untuk dikirimkan via WhatsApp.', 'ok');
+        } catch (err) {
+            showToast(err.message, 'err');
+        }
+    }
+
+    async function rejectShareRequest(requestId) {
+        if (!confirm('Tolak permohonan akses berkas ini?')) return;
+        try {
+            const res = await fetch(`/api/v1/share/requests/${requestId}/reject`, { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Gagal menolak permohonan');
+            showToast('Permohonan akses ditolak.', 'info');
+            loadIncomingRequests();
+        } catch (err) {
+            showToast(err.message, 'err');
+        }
+    }
+
+    async function revokeShareRequest(requestId) {
+        if (!confirm('Cabut izin akses berkas ini secara permanen? File terenkripsi bersama akan dihapus dari server.')) return;
+        try {
+            const res = await fetch(`/api/v1/share/requests/${requestId}/revoke`, { method: 'POST' });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.detail || 'Gagal mencabut akses');
+            showToast('Akses berhasil dicabut & salinan file dihapus.', 'info');
+            loadIncomingRequests();
+        } catch (err) {
+            showToast(err.message, 'err');
+        }
+    }
+
+    function closeOOBModal() {
+        document.getElementById('oob-dispatch-modal').classList.add('hidden');
+    }
+
+    function copyOOBToClipboard(mode = 'whatsapp') {
+        const rawToken = document.getElementById('oob-armored-text').value;
+        let textToCopy = rawToken;
+
+        if (mode === 'whatsapp') {
+            textToCopy = 
+`*KUNCI AKSES MARTABAK CORE (OUT-OF-BAND)*
+Halo rekan mitra ${currentDispatchTargetRequester},
+Permohonan akses dokumen Anda telah disetujui. Berikut adalah token kunci terenkripsi aman Anda:
+
+\`\`\`
+${rawToken}
+\`\`\`
+
+*Instruksi:*
+1. Buka dashboard Martabak Core Anda.
+2. Klik tombol *"Buka Token OOB"* atau tab *"Berkas Dibagikan"*.
+3. Tempelkan token di atas dan masukkan Kunci Privat RSA Anda untuk mendekripsi.
+_(Kunci ini dienkripsi dengan RSA-OAEP menggunakan kunci publik Anda. Pihak luar tidak dapat membacanya)._`;
+        }
+
+        navigator.clipboard.writeText(textToCopy).then(() => {
+            const label = document.getElementById('copy-wa-label');
+            const originalText = label.textContent;
+            label.textContent = 'Tersalin ke Clipboard!';
+            showToast('Format pesan WhatsApp/Email berhasil disalin!', 'ok');
+            setTimeout(() => { label.textContent = originalText; }, 2500);
+        }).catch(err => {
+            showToast('Gagal menyalin otomatis. Silakan salin manual.', 'err');
+        });
+    }
+
+    // ── 5.4 Modal Buka Berkas via Token OOB (WhatsApp/Email) ────────────
+    function openUnlockModal() {
+        document.getElementById('unlock-shared-modal').classList.remove('hidden');
+    }
+    function closeUnlockModal() {
+        document.getElementById('unlock-shared-modal').classList.add('hidden');
+    }
+
+    function loadPemFileToInput(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            document.getElementById('input-private-key').value = evt.target.result;
+            showToast(`File ${file.name} dimuat ke form`, 'ok');
+        };
+        reader.readAsText(file);
+    }
+
+    async function handleUnlockShared(e) {
+        e.preventDefault();
+        const armoredToken = document.getElementById('input-armored-token').value.trim();
+        const privateKey = document.getElementById('input-private-key').value.trim();
+        const passphrase = document.getElementById('input-passphrase').value.trim() || null;
+        const btn = document.getElementById('btn-unlock-execute');
+
+        btn.disabled = true;
+        btn.innerHTML = '<svg class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10" stroke-opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10"/></svg><span>Mendekripsi Berkas...</span>';
+
+        try {
+            const res = await fetch('/api/v1/share/unlock', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    armored_token: armoredToken,
+                    private_key_pem: privateKey,
+                    passphrase: passphrase
+                })
+            });
+
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.detail || 'Dekripsi berkas bersama gagal');
+            }
+
+            // Ekstrak nama file dari Content-Disposition header
+            let filename = 'berkas_terdekripsi.bin';
+            const disposition = res.headers.get('Content-Disposition');
+            if (disposition && disposition.indexOf('filename=') !== -1) {
+                const matches = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/.exec(disposition);
+                if (matches != null && matches[1]) {
+                    filename = matches[1].replace(/['"]/g, '');
+                }
+            }
+
+            const blob = await res.blob();
+            const downloadUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = downloadUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(downloadUrl);
+
+            closeUnlockModal();
+            showToast(`Dekripsi berhasil! Berkas "${filename}" telah diunduh.`, 'ok');
+        } catch (err) {
+            showToast(err.message, 'err');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Dekripsi & Unduh Berkas';
+        }
+    }
+
+    // ── 5.5 Modal Dekripsi Langsung dari Grant Terdaftar ─────────────────
+    function openGrantDecryptModal(grantId, filename, ownerName) {
+        document.getElementById('grant-target-id').value = grantId;
+        document.getElementById('grant-target-filename').textContent = filename;
+        document.getElementById('grant-target-owner').textContent = ownerName;
+        document.getElementById('grant-private-key').value = '';
+        document.getElementById('grant-passphrase').value = '';
+        document.getElementById('grant-decrypt-modal').classList.remove('hidden');
+    }
+    function closeGrantModal() {
+        document.getElementById('grant-decrypt-modal').classList.add('hidden');
+    }
+
+    function loadGrantPemFileToInput(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            document.getElementById('grant-private-key').value = evt.target.result;
+            showToast(`File ${file.name} dimuat ke form`, 'ok');
+        };
+        reader.readAsText(file);
+    }
+
+    async function handleGrantDecryptSubmit(e) {
+        e.preventDefault();
+        const grantId = document.getElementById('grant-target-id').value;
+        const privateKey = document.getElementById('grant-private-key').value.trim();
+        const passphrase = document.getElementById('grant-passphrase').value.trim() || null;
+        const btn = document.getElementById('btn-grant-execute');
+
+        btn.disabled = true;
+        btn.innerHTML = '<svg class="spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10" stroke-opacity="0.3"/><path d="M12 2a10 10 0 0 1 10 10"/></svg><span>Mendekripsi &amp; Mengunduh...</span>';
+
+        try {
+            const res = await fetch(`/api/v1/share/grants/${grantId}/download`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    private_key_pem: privateKey,
+                    passphrase: passphrase
+                })
+            });
+
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.detail || 'Gagal mendekripsi berkas grant');
+            }
+
+            let filename = 'berkas_terdekripsi.bin';
+            const disposition = res.headers.get('Content-Disposition');
+            if (disposition && disposition.indexOf('filename=') !== -1) {
+                const matches = /filename[^;=\n]*=((['"]).*?\2|[^;\n]*)/.exec(disposition);
+                if (matches != null && matches[1]) {
+                    filename = matches[1].replace(/['"]/g, '');
+                }
+            }
+
+            const blob = await res.blob();
+            const downloadUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = downloadUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(downloadUrl);
+
+            closeGrantModal();
+            showToast(`Berkas "${filename}" berhasil didekripsi & diunduh!`, 'ok');
+        } catch (err) {
+            showToast(err.message, 'err');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Dekripsi & Unduh Sekarang';
+        }
+    }
+
+    // ── Global Keyboard Esc Listener to Close Modals ────────────────────
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeKeypairModal();
+            closeRequestAccessModal();
+            closeOOBModal();
+            closeUnlockModal();
+            closeGrantModal();
+        }
+    });
+
+    // ── Global Backdrop Click to Close Modals ───────────────────────────
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) {
+                overlay.classList.add('hidden');
+            }
+        });
+    });
+
+    // ── Initial Badge Counts Sync ───────────────────────────────────────
+    (async function initTabCounts() {
+        try {
+            const [catRes, incRes, outRes] = await Promise.all([
+                fetch('/api/v1/share/catalog'),
+                fetch('/api/v1/share/requests/incoming'),
+                fetch('/api/v1/share/requests/outgoing')
+            ]);
+            if (catRes.ok) {
+                const cat = await catRes.json();
+                document.getElementById('badge-catalog').textContent = cat.length;
+            }
+            if (incRes.ok) {
+                const inc = await incRes.json();
+                const pending = inc.filter(r => r.status === 'PENDING').length;
+                document.getElementById('badge-incoming').textContent = pending;
+            }
+            if (outRes.ok) {
+                const out = await outRes.json();
+                document.getElementById('badge-outgoing').textContent = out.length;
+            }
+        } catch (_) {}
+    })();
 </script>
 {% endblock %}
