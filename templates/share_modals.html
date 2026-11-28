@@ -1,0 +1,392 @@
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!--  TUGAS 2: MODAL WORKFLOWS UNTUK BERBAGI DATA ASIMETRIS / OUT-OF-BAND   -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+
+<!-- 1. MODAL KELOLA KUNCI RSA (PEMBUATAN & REGISTRASI KUNCI PUBLIK) -->
+<div id="keypair-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="keypair-modal-title">
+    <div class="modal-dialog stagger-in">
+        <div class="modal-header">
+            <div>
+                <span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted); text-transform: uppercase;">Kriptografi Asimetris RSA</span>
+                <h3 id="keypair-modal-title" style="font-family: 'Young Serif', Georgia, serif; font-size: 1.35rem; color: var(--paper-primary); margin-top: 0.15rem;">
+                    Kelola Kunci RSA Pribadi
+                </h3>
+            </div>
+            <button type="button" onclick="closeKeypairModal()" class="text-paper-muted hover:text-paper-primary p-1" aria-label="Tutup dialog">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        <div class="modal-body">
+            <p style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13.5px; color: var(--paper-muted); line-height: 1.55;">
+                Untuk menerima berkas yang dibagikan oleh mitra lain, Anda membutuhkan pasangan kunci RSA. Kunci publik disimpan di server untuk membungkus kunci simetris, sedangkan kunci privat <strong>hanya disimpan di komputer lokal Anda</strong>.
+            </p>
+
+            <!-- Status Kunci Saat Ini -->
+            <div id="rsa-current-status-box" style="background: var(--cream-2); border: 1px solid var(--rule); padding: 0.85rem 1rem; border-radius: 2px;">
+                <div style="display: flex; align-items: center; justify-content: space-between;">
+                    <span style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13px; font-weight: 600; color: var(--paper-primary);">Status Kunci Publik di Server</span>
+                    <span id="rsa-status-pill" class="status-pill status-pending">Memeriksa...</span>
+                </div>
+                <div id="rsa-fingerprint-display" style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted); margin-top: 0.4rem; word-break: break-all;">
+                    <!-- Fingerprint atau snippet PEM -->
+                </div>
+            </div>
+
+            <!-- Generate Keypair Section -->
+            <div style="border-top: 1px solid var(--rule); padding-top: 1rem;" class="space-y-4">
+                <h4 style="font-family: 'Young Serif', Georgia, serif; font-size: 1.05rem; color: var(--paper-primary);">
+                    Bangkitkan Pasangan Kunci Baru
+                </h4>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="keygen-size" class="field-label">Panjang Kunci RSA</label>
+                        <select id="keygen-size" class="vault-select">
+                            <option value="2048" selected>RSA-2048 bit (Standar Cepat)</option>
+                            <option value="4096">RSA-4096 bit (Standar Militer HQ)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="keygen-passphrase" class="field-label">Passphrase (Opsional)</label>
+                        <input type="password" id="keygen-passphrase" placeholder="Kosongkan jika tanpa sandi"
+                               style="width: 100%; background: var(--cream-2); border: 1px solid var(--rule); padding: 0.55rem 0.75rem; font-size: 13.5px; border-radius: 2px; outline: none; color: var(--paper-primary);">
+                    </div>
+                </div>
+
+                <button type="button" id="btn-generate-keypair" onclick="handleGenerateKeypair()" class="btn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <span>Bangkitkan Kunci RSA &amp; Daftarkan Kunci Publik</span>
+                </button>
+            </div>
+
+            <!-- Area Tampilan Kunci Privat Setelah Generate -->
+            <div id="keygen-result-area" class="hidden space-y-3" style="background: #fffdf9; border: 1.5px solid var(--accent); padding: 1rem; border-radius: 2px;">
+                <div style="display: flex; align-items: flex-start; gap: 0.65rem;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--err-paper)" stroke-width="2" style="flex-shrink: 0; margin-top: 2px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    <div style="font-size: 13px; color: var(--err-paper); line-height: 1.45;">
+                        <strong>PENTING:</strong> Kunci privat di bawah ini hanya tampil <em>sekali ini saja</em>. Salin atau unduh sekarang ke media penyimpanan aman Anda. Server Martabak Core tidak menyimpannya!
+                    </div>
+                </div>
+
+                <div>
+                    <label class="field-label">Kunci Privat RSA Anda (Simpan Segera)</label>
+                    <textarea id="keygen-private-key-display" readonly rows="5"
+                              style="width: 100%; font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; background: var(--cream-2); border: 1px solid var(--rule); padding: 0.65rem; color: var(--paper-primary); border-radius: 2px; outline: none; select-all;"></textarea>
+                </div>
+
+                <div class="flex gap-2">
+                    <button type="button" onclick="copyPrivateGeneratedKey()" class="px-3 py-1.5 border border-paper-primary bg-cream text-[13px] font-medium text-paper-primary hover:bg-cream-2 rounded">
+                        Salin Kunci Privat
+                    </button>
+                    <button type="button" onclick="downloadPrivateGeneratedKey()" class="px-3 py-1.5 border border-paper-primary bg-cream text-[13px] font-medium text-paper-primary hover:bg-cream-2 rounded">
+                        Unduh File .PEM
+                    </button>
+                </div>
+            </div>
+
+            <!-- Registrasi Manual Kunci Publik Sendiri -->
+            <details style="border-top: 1px solid var(--rule); padding-top: 0.75rem;">
+                <summary style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13px; font-weight: 600; color: var(--paper-primary); cursor: pointer;">
+                    Atau: Daftarkan Kunci Publik RSA yang Sudah Ada
+                </summary>
+                <div class="space-y-3 mt-3">
+                    <textarea id="manual-public-key-input" rows="4" placeholder="-----BEGIN PUBLIC KEY-----&#10;...&#10;-----END PUBLIC KEY-----"
+                              style="width: 100%; font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; background: var(--cream-2); border: 1px solid var(--rule); padding: 0.65rem; color: var(--paper-primary); border-radius: 2px; outline: none;"></textarea>
+                    <button type="button" onclick="handleRegisterManualPublicKey()" class="px-4 py-2 bg-choco text-ink-primary text-[13px] font-medium rounded hover:bg-ink">
+                        Simpan Kunci Publik ke Server
+                    </button>
+                </div>
+            </details>
+        </div>
+
+        <div class="modal-footer">
+            <button type="button" onclick="closeKeypairModal()" class="px-4 py-2 border border-rule text-[13.5px] text-paper-primary hover:bg-cream-2 rounded">
+                Selesai / Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
+
+<!-- 2. MODAL PERMOHONAN AKSES BERKAS KATALOG -->
+<div id="request-access-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="request-modal-title">
+    <div class="modal-dialog stagger-in">
+        <div class="modal-header">
+            <div>
+                <span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted); text-transform: uppercase;">Permohonan Akses Berkas Waralaba</span>
+                <h3 id="request-modal-title" style="font-family: 'Young Serif', Georgia, serif; font-size: 1.35rem; color: var(--paper-primary); margin-top: 0.15rem;">
+                    Minta Akses Aset Sensitif
+                </h3>
+            </div>
+            <button type="button" onclick="closeRequestAccessModal()" class="text-paper-muted hover:text-paper-primary p-1" aria-label="Tutup dialog">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        <form id="request-access-form" onsubmit="submitShareRequest(event)">
+            <input type="hidden" id="request-file-id" value="">
+
+            <div class="modal-body">
+                <!-- Info Berkas Sasaran -->
+                <div style="background: var(--cream-2); border: 1px solid var(--rule); padding: 0.85rem 1rem; border-radius: 2px;" class="space-y-1.5">
+                    <div style="display: flex; align-items: baseline; justify-content: space-between;">
+                        <span style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13px; color: var(--paper-muted);">Dokumen:</span>
+                        <span id="request-modal-filename" style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 12px; font-weight: 600; color: var(--paper-primary);">-</span>
+                    </div>
+                    <div style="display: flex; align-items: baseline; justify-content: space-between;">
+                        <span style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13px; color: var(--paper-muted);">Pemilik Aset:</span>
+                        <span id="request-modal-owner" style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13px; color: var(--paper-primary);">-</span>
+                    </div>
+                    <div style="display: flex; align-items: baseline; justify-content: space-between;">
+                        <span style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13px; color: var(--paper-muted);">Enkripsi Master:</span>
+                        <span id="request-modal-cipher" class="cipher-tag">-</span>
+                    </div>
+                </div>
+
+                <!-- Peringatan Kunci Publik -->
+                <div id="request-public-key-warning" class="hidden" style="background: #fdf3d8; border: 1px solid #ebd69b; padding: 0.75rem 1rem; border-radius: 2px;">
+                    <span style="font-size: 13px; color: #8f650e; line-height: 1.45; display: block;">
+                        <strong>Perhatian:</strong> Anda belum memiliki Kunci Publik RSA yang terdaftar di server. Pemilik berkas tidak akan dapat menyetujui permohonan Anda tanpa kunci publik.
+                        <a href="javascript:void(0)" onclick="closeRequestAccessModal(); openKeypairModal();" style="text-decoration: underline; font-weight: 600;">Daftarkan kunci RSA sekarang</a>.
+                    </span>
+                </div>
+
+                <div>
+                    <label for="request-reason" class="field-label">Keperluan / Justifikasi Bisnis Waralaba</label>
+                    <textarea id="request-reason" rows="3" required placeholder="Contoh: Kebutuhan audit lisensi cabang Kemang atau verifikasi SOP racikan adonan masterclass..."
+                              style="width: 100%; font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 14px; background: var(--cream-2); border: 1px solid var(--rule); padding: 0.65rem 0.85rem; color: var(--paper-primary); border-radius: 2px; outline: none;"></textarea>
+                    <span style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 12px; color: var(--paper-muted); margin-top: 0.25rem; display: block;">
+                        Alasan ini akan ditinjau langsung oleh pemilik berkas sebelum persetujuan diberikan.
+                    </span>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" onclick="closeRequestAccessModal()" class="px-4 py-2 border border-rule text-[13.5px] text-paper-primary hover:bg-cream-2 rounded">
+                    Batal
+                </button>
+                <button type="submit" id="btn-submit-request" class="btn" style="width: auto; padding: 0.65rem 1.25rem;">
+                    Kirim Permohonan
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<!-- 3. MODAL DISPATCH KUNCI OUT-OF-BAND (WHATSAPP / EMAIL) -->
+<div id="oob-dispatch-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="oob-dispatch-title">
+    <div class="modal-dialog stagger-in">
+        <div class="modal-header">
+            <div>
+                <span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--ok); text-transform: uppercase;">Enkripsi Asimetris Selesai</span>
+                <h3 id="oob-dispatch-title" style="font-family: 'Young Serif', Georgia, serif; font-size: 1.35rem; color: var(--paper-primary); margin-top: 0.15rem;">
+                    Kunci Siap Dikirim (Out-of-Band)
+                </h3>
+            </div>
+            <button type="button" onclick="closeOOBModal()" class="text-paper-muted hover:text-paper-primary p-1" aria-label="Tutup dialog">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        <div class="modal-body">
+            <p style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13.5px; color: var(--paper-muted); line-height: 1.55;">
+                Kunci simetris efemeral telah dibangkitkan dan dilindungi dengan <strong>RSA-OAEP (SHA-256)</strong> menggunakan kunci publik milik pemohon. Kunci ini aman dikirim melalui saluran eksternal seperti <strong>WhatsApp</strong> atau <strong>Email</strong>.
+            </p>
+
+            <div style="background: var(--cream-2); border: 1px solid var(--rule); padding: 0.75rem 1rem; border-radius: 2px;">
+                <div style="display: flex; justify-content: space-between; font-size: 12.5px;">
+                    <span style="color: var(--paper-muted);">Tujuan Penerima:</span>
+                    <span id="oob-target-requester" style="font-family: 'Martian Mono', ui-monospace, monospace; font-weight: 600; color: var(--paper-primary);">-</span>
+                </div>
+            </div>
+
+            <div>
+                <label for="oob-armored-text" class="field-label">Paket Kunci Terenkripsi (Armored Token)</label>
+                <textarea
+                    id="oob-armored-text"
+                    readonly
+                    rows="5"
+                    onclick="this.select()"
+                    style="width: 100%; font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11.5px; line-height: 1.5; background: var(--cream-2); border: 1px solid var(--rule); border-radius: 2px; padding: 0.75rem; color: var(--paper-primary); outline: none; select-all;"
+                ></textarea>
+            </div>
+        </div>
+
+        <div class="modal-footer flex-col sm:flex-row gap-2">
+            <button
+                type="button"
+                onclick="copyOOBToClipboard('whatsapp')"
+                id="btn-copy-oob-wa"
+                class="btn"
+                style="width: 100%;"
+            >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+                <span id="copy-wa-label">Salin Format WhatsApp / Email</span>
+            </button>
+            <button
+                type="button"
+                onclick="copyOOBToClipboard('raw')"
+                class="px-4 py-2 border border-rule text-[13.5px] text-paper-primary hover:bg-cream-2 rounded whitespace-nowrap"
+            >
+                Salin Token Saja
+            </button>
+            <button
+                type="button"
+                onclick="closeOOBModal()"
+                class="px-4 py-2 border border-rule text-[13.5px] text-paper-primary hover:bg-cream-2 rounded"
+            >
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
+
+<!-- 4. MODAL BUKA BERKAS BERSAMA (FOR RECIPIENT DECRYPTION) -->
+<div id="unlock-shared-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="unlock-modal-title">
+    <div class="modal-dialog stagger-in">
+        <div class="modal-header">
+            <div>
+                <span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted); text-transform: uppercase;">Akses Dokumen Kemitraan</span>
+                <h3 id="unlock-modal-title" style="font-family: 'Young Serif', Georgia, serif; font-size: 1.35rem; color: var(--paper-primary); margin-top: 0.15rem;">
+                    Buka Berkas Bersama
+                </h3>
+            </div>
+            <button type="button" onclick="closeUnlockModal()" class="text-paper-muted hover:text-paper-primary p-1" aria-label="Tutup dialog">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        <form id="unlock-shared-form" onsubmit="handleUnlockShared(event)">
+            <div class="modal-body">
+                <p style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13.5px; color: var(--paper-muted); line-height: 1.55;">
+                    Tempelkan token yang Anda terima dari pemilik berkas melalui WhatsApp atau Email, lalu masukkan kunci privat RSA Anda untuk mendekripsi dan mengunduh berkas.
+                </p>
+
+                <!-- Input Token Armored -->
+                <div>
+                    <label for="input-armored-token" class="field-label">Token Rahasia dari WhatsApp / Email</label>
+                    <textarea
+                        id="input-armored-token"
+                        required
+                        placeholder="-----BEGIN MARTABAK SHARE KEY-----&#10;...&#10;-----END MARTABAK SHARE KEY-----&#10;atau MARTABAK-SHARE-..."
+                        rows="4"
+                        style="width: 100%; font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11.5px; background: var(--cream-2); border: 1px solid var(--rule); border-radius: 2px; padding: 0.65rem; color: var(--paper-primary); outline: none;"
+                    ></textarea>
+                </div>
+
+                <!-- Input Kunci Privat RSA -->
+                <div>
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.35rem;">
+                        <label for="input-private-key" class="field-label" style="margin-bottom: 0;">Kunci Privat RSA Anda (PEM Format)</label>
+                        <label style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--accent-dk); text-decoration: underline; cursor: pointer;">
+                            Pilih file .PEM
+                            <input type="file" id="upload-pem-file" accept=".pem,.key,.txt" class="hidden" onchange="loadPemFileToInput(event)">
+                        </label>
+                    </div>
+                    <textarea
+                        id="input-private-key"
+                        required
+                        placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;...&#10;-----END RSA PRIVATE KEY-----"
+                        rows="4"
+                        style="width: 100%; font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11.5px; background: var(--cream-2); border: 1px solid var(--rule); border-radius: 2px; padding: 0.65rem; color: var(--paper-primary); outline: none;"
+                    ></textarea>
+                </div>
+
+                <!-- Input Passphrase -->
+                <div>
+                    <label for="input-passphrase" class="field-label">Passphrase Kunci Privat (Opsional)</label>
+                    <input
+                        type="password"
+                        id="input-passphrase"
+                        placeholder="Hanya isi jika kunci privat Anda dilindungi kata sandi"
+                        style="width: 100%; background: var(--cream-2); border: 1px solid var(--rule); border-radius: 2px; padding: 0.55rem 0.75rem; font-size: 13.5px; color: var(--paper-primary); outline: none;"
+                    >
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" onclick="closeUnlockModal()" class="px-4 py-2 border border-rule text-[13.5px] text-paper-primary hover:bg-cream-2 rounded">
+                    Batal
+                </button>
+                <button type="submit" id="btn-unlock-execute" class="btn" style="width: auto; padding: 0.65rem 1.35rem;">
+                    Dekripsi &amp; Unduh Berkas
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+
+<!-- 5. MODAL DEKRIPSI LANGSUNG DARI GRANT TERDAFTAR -->
+<div id="grant-decrypt-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="grant-modal-title">
+    <div class="modal-dialog stagger-in">
+        <div class="modal-header">
+            <div>
+                <span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted); text-transform: uppercase;">Akses Berkas Terverifikasi</span>
+                <h3 id="grant-modal-title" style="font-family: 'Young Serif', Georgia, serif; font-size: 1.35rem; color: var(--paper-primary); margin-top: 0.15rem;">
+                    Unduh Berkas yang Diberikan Akses
+                </h3>
+            </div>
+            <button type="button" onclick="closeGrantModal()" class="text-paper-muted hover:text-paper-primary p-1" aria-label="Tutup dialog">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        <form id="grant-decrypt-form" onsubmit="handleGrantDecryptSubmit(event)">
+            <input type="hidden" id="grant-target-id" value="">
+
+            <div class="modal-body">
+                <div style="background: var(--cream-2); border: 1px solid var(--rule); padding: 0.75rem 1rem; border-radius: 2px;">
+                    <div style="font-size: 13px; color: var(--paper-primary);">
+                        Dokumen: <strong id="grant-target-filename">-</strong>
+                    </div>
+                    <div style="font-size: 12px; color: var(--paper-muted); margin-top: 0.2rem;">
+                        Pemilik: <span id="grant-target-owner">-</span>
+                    </div>
+                </div>
+
+                <div>
+                    <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.35rem;">
+                        <label for="grant-private-key" class="field-label" style="margin-bottom: 0;">Kunci Privat RSA Anda (PEM)</label>
+                        <label style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--accent-dk); text-decoration: underline; cursor: pointer;">
+                            Pilih file .PEM
+                            <input type="file" id="upload-grant-pem-file" accept=".pem,.key,.txt" class="hidden" onchange="loadGrantPemFileToInput(event)">
+                        </label>
+                    </div>
+                    <textarea
+                        id="grant-private-key"
+                        required
+                        placeholder="-----BEGIN RSA PRIVATE KEY-----..."
+                        rows="4"
+                        style="width: 100%; font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11.5px; background: var(--cream-2); border: 1px solid var(--rule); border-radius: 2px; padding: 0.65rem; color: var(--paper-primary); outline: none;"
+                    ></textarea>
+                </div>
+
+                <div>
+                    <label for="grant-passphrase" class="field-label">Passphrase (Opsional)</label>
+                    <input
+                        type="password"
+                        id="grant-passphrase"
+                        placeholder="Hanya isi jika kunci Anda ber-passphrase"
+                        style="width: 100%; background: var(--cream-2); border: 1px solid var(--rule); border-radius: 2px; padding: 0.55rem 0.75rem; font-size: 13.5px; color: var(--paper-primary); outline: none;"
+                    >
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" onclick="closeGrantModal()" class="px-4 py-2 border border-rule text-[13.5px] text-paper-primary hover:bg-cream-2 rounded">
+                    Batal
+                </button>
+                <button type="submit" id="btn-grant-execute" class="btn" style="width: auto; padding: 0.65rem 1.35rem;">
+                    Dekripsi &amp; Unduh Sekarang
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

@@ -400,6 +400,162 @@
         .entropy-strip span {
             flex: 1;
         }
+
+        /* ═══════════  TABS & PILLS  ═══════════ */
+        .ledger-tab-btn {
+            font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--paper-muted);
+            padding: 0.65rem 0.95rem;
+            border: none;
+            background: transparent;
+            border-bottom: 2px solid transparent;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            transition: color 0.15s, border-color 0.15s;
+            white-space: nowrap;
+        }
+        .ledger-tab-btn:hover {
+            color: var(--paper-primary);
+        }
+        .ledger-tab-btn.active {
+            color: var(--paper-primary);
+            font-weight: 600;
+            border-bottom-color: var(--paper-primary);
+        }
+        .badge-count {
+            font-family: 'Martian Mono', ui-monospace, monospace;
+            font-size: 10px;
+            padding: 0.1rem 0.35rem;
+            border-radius: 2px;
+            background: var(--cream-2);
+            color: var(--paper-muted);
+            border: 1px solid var(--rule);
+        }
+        .ledger-tab-btn.active .badge-count {
+            background: var(--choco);
+            color: var(--ink-primary);
+            border-color: var(--choco);
+        }
+        .status-pill {
+            display: inline-block;
+            font-family: 'Martian Mono', ui-monospace, monospace;
+            font-size: 10px;
+            padding: 0.15rem 0.45rem;
+            border-radius: 2px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .status-pill.status-pending {
+            background: #fdf3d8;
+            color: #8f650e;
+            border: 1px solid #ebd69b;
+        }
+        .status-pill.status-approved {
+            background: #eaf4eb;
+            color: #2e6035;
+            border: 1px solid #c2dec4;
+        }
+        .status-pill.status-rejected {
+            background: #faeaea;
+            color: #8f1d1d;
+            border: 1px solid #eecaca;
+        }
+        .status-pill.status-revoked {
+            background: #eeebe8;
+            color: #6e6761;
+            border: 1px solid #d5cfc8;
+        }
+
+        /* ═══════════  MODAL ARCHITECTURE  ═══════════ */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            background-color: rgba(30, 25, 21, 0.78);
+            backdrop-filter: blur(2px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            overflow-y: auto;
+        }
+        .modal-dialog {
+            background-color: var(--cream);
+            color: var(--paper-primary);
+            border: 1px solid var(--rule);
+            border-radius: 2px;
+            max-width: 580px;
+            width: 100%;
+            max-height: 90vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.45);
+        }
+        .modal-header {
+            padding: 1.15rem 1.5rem;
+            border-bottom: 1px solid var(--rule);
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 1rem;
+        }
+        .modal-body {
+            padding: 1.25rem 1.5rem;
+            overflow-y: auto;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 1.15rem;
+        }
+        .modal-footer {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid var(--rule);
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 0.75rem;
+            background-color: var(--cream-2);
+        }
+
+        /* ═══════════  TOAST SYSTEM  ═══════════ */
+        #toast-container {
+            position: fixed;
+            bottom: 1.5rem;
+            right: 1.5rem;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            pointer-events: none;
+        }
+        .ledger-toast {
+            pointer-events: auto;
+            min-width: 280px;
+            max-width: 420px;
+            padding: 0.75rem 1rem;
+            background: var(--ink);
+            color: var(--ink-primary);
+            border: 1px solid var(--ink-2);
+            border-radius: 2px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+            font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            animation: toastIn 0.2s ease forwards;
+        }
+        .ledger-toast.toast-ok { border-left: 3px solid #5fa968; }
+        .ledger-toast.toast-err { border-left: 3px solid var(--err-ink); }
+        .ledger-toast.toast-info { border-left: 3px solid var(--accent-ink); }
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
     </style>
 
     {% block extra_head %}{% endblock %}
@@ -481,6 +637,37 @@
             Martabak Core &copy; 2026 &mdash; AES-256-CBC &middot; DES-CBC &middot; RC4
         </span>
     </footer>
+
+    <!-- ═══════════════════════════  TOAST NOTIFICATIONS  ═══════════════════════════ -->
+    <div id="toast-container" aria-live="polite"></div>
+
+    <script>
+        window.showToast = function(message, type = 'info', duration = 3800) {
+            const container = document.getElementById('toast-container');
+            if (!container) return;
+            const toast = document.createElement('div');
+            toast.className = `ledger-toast toast-${type}`;
+
+            let iconSvg = '';
+            if (type === 'ok') {
+                iconSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5fa968" stroke-width="2" class="flex-shrink-0"><polyline points="20 6 9 17 4 12"/></svg>';
+            } else if (type === 'err') {
+                iconSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--err-ink)" stroke-width="2" class="flex-shrink-0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+            } else {
+                iconSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--accent-ink)" stroke-width="2" class="flex-shrink-0"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+            }
+
+            toast.innerHTML = `${iconSvg}<span style="flex: 1; word-break: break-word;">${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                toast.style.transition = 'opacity 0.2s, transform 0.2s';
+                setTimeout(() => toast.remove(), 250);
+            }, duration);
+        };
+    </script>
 
     {% block extra_scripts %}{% endblock %}
 </body>
