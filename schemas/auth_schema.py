@@ -22,6 +22,7 @@ class UserOut(BaseModel):
     email: Optional[str] = None
     full_name: Optional[str] = None
     outlet_name: Optional[str] = None
+    public_key_pem: Optional[str] = None
     created_at: datetime
 
     class Config:

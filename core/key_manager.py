@@ -5,33 +5,33 @@ Secure key persistence layer for Martabak Core.
 
 Design
 ------
-* Each encryption key is stored as a **separate binary object** named
+* Vault symmetric keys are stored as separate binary objects:
   ``<identifier>.key``.
-* Key material never enters the database — the database stores only the
-  UUID identifier, which the backend uses to call load_key() at decrypt time.
+* Ephemeral share symmetric keys (Tugas 2) are isolated as:
+  ``share_<share_id>.key``.
+* Asymmetric RSA credentials (Tugas 2) are stored as:
+  ``rsa_<user_identifier>.priv.pem`` (0o600) and
+  ``rsa_<user_identifier>.pub.pem``.
+* Key material never enters the database — the database stores only identifiers
+  and metadata pointers.
 * Two backends:
-    - Explicit ``keys_dir``  -> local folder (tests / dev). Permissions are
-      locked to **0o600** (owner read/write only) immediately after creation.
+    - Explicit ``keys_dir`` -> local folder (tests / dev). Permissions for
+      symmetric keys and private RSA keys are locked to **0o600**.
     - No ``keys_dir`` + Supabase Storage configured -> the ``keys`` bucket.
       This is the production path (Vercel, read-only filesystem).
-
-Usage (by the backend / Person 2)
-----------------------------------
-    from core.key_manager import KeyManager
-
-    # After encrypting a file:
-    key_id = str(uuid.uuid4())
-    KeyManager.save_key(result["key"], key_id)
-
-    # When decrypting:
-    key = KeyManager.load_key(key_id)
 """
 
 import os
 import stat
 from pathlib import Path
 
-from core.storage_client import BUCKET_KEYS, get_storage, sanitize_object_name
+_STORAGE_IMPORT_ERROR: Exception | None = None
+try:
+    from core.storage_client import BUCKET_KEYS, get_storage
+except Exception as exc:  # pragma: no cover - allows offline unit tests with explicit keys_dir
+    BUCKET_KEYS = "keys"
+    get_storage = None  # type: ignore[assignment]
+    _STORAGE_IMPORT_ERROR = exc
 
 # Default storage directory (relative to the project root).
 # Used only for the local backend; pass a custom `keys_dir` to override.
@@ -40,11 +40,8 @@ _DEFAULT_KEYS_DIR = Path(__file__).resolve().parent.parent / "keys"
 
 class KeyManager:
     """
-    Utility class for persisting and retrieving encryption keys.
-
-    With an explicit *keys_dir*, keys are written to local files (used in
-    tests). Without it, keys go through the configured storage backend —
-    the Supabase ``keys`` bucket in production, a local folder otherwise.
+    Utility class for persisting and retrieving vault keys, ephemeral share keys,
+    and RSA asymmetric credentials.
     """
 
     # ------------------------------------------------------------------
@@ -54,26 +51,113 @@ class KeyManager:
     @staticmethod
     def _use_storage(keys_dir: Path | None) -> bool:
         """True when this call should go through the remote storage backend."""
-        return keys_dir is None and get_storage().is_remote
+        if keys_dir is not None:
+            return False
+        if get_storage is None:
+            raise RuntimeError(
+                "Storage backend unavailable without explicit keys_dir."
+            ) from _STORAGE_IMPORT_ERROR
+        return get_storage().is_remote
 
     @staticmethod
     def _resolve_dir(keys_dir: Path | None) -> Path:
         """Return the keys directory, creating it (mode 0o700) if needed."""
         directory = Path(keys_dir) if keys_dir else _DEFAULT_KEYS_DIR
         directory.mkdir(parents=True, exist_ok=True)
-        # Restrict directory access to owner only
         os.chmod(directory, stat.S_IRWXU)
         return directory
 
     @staticmethod
-    def _key_path(identifier: str, directory: Path) -> Path:
-        """Build the full path for a key file given its identifier."""
-        # Sanitise the identifier to prevent path-traversal attacks
-        safe_id = Path(identifier).name
-        return directory / f"{safe_id}.key"
+    def _validate_identifier(identifier: str | int, allow_int: bool = False) -> str:
+        """Validate identifier to prevent empty names or path-traversal attacks."""
+        if allow_int and isinstance(identifier, int) and not isinstance(identifier, bool):
+            identifier_str = str(identifier)
+        elif isinstance(identifier, str):
+            identifier_str = identifier
+        else:
+            raise ValueError(f"Invalid key identifier: {identifier!r}.")
+
+        if (
+            not identifier_str
+            or identifier_str in {".", ".."}
+            or "/" in identifier_str
+            or "\\" in identifier_str
+            or "\x00" in identifier_str
+            or identifier_str != Path(identifier_str).name
+        ):
+            raise ValueError(
+                f"Invalid key identifier: '{identifier}'. "
+                "Must be a plain filename with no path separators."
+            )
+        return identifier_str
+
+    @staticmethod
+    def _object_path(object_name: str, directory: Path) -> Path:
+        return directory / Path(object_name).name
+
+    @staticmethod
+    def _save_object(
+        object_name: str,
+        data: bytes,
+        keys_dir: Path | None = None,
+        restrict_owner_only: bool = True,
+    ) -> Path:
+        if KeyManager._use_storage(keys_dir):
+            stored_name = get_storage().upload(BUCKET_KEYS, object_name, data)
+            return Path(stored_name)
+
+        directory = KeyManager._resolve_dir(keys_dir)
+        path = KeyManager._object_path(object_name, directory)
+        path.write_bytes(data)
+        mode = (
+            stat.S_IRUSR | stat.S_IWUSR
+            if restrict_owner_only
+            else stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH
+        )
+        os.chmod(path, mode)
+        return path
+
+    @staticmethod
+    def _load_object(object_name: str, identifier: str, keys_dir: Path | None = None) -> bytes:
+        if KeyManager._use_storage(keys_dir):
+            return get_storage().download(BUCKET_KEYS, object_name)
+
+        directory = KeyManager._resolve_dir(keys_dir)
+        path = KeyManager._object_path(object_name, directory)
+        if not path.exists():
+            raise FileNotFoundError(
+                f"No key found for identifier '{identifier}' in {directory}."
+            )
+        return path.read_bytes()
+
+    @staticmethod
+    def _delete_object(object_name: str, identifier: str, keys_dir: Path | None = None) -> None:
+        if KeyManager._use_storage(keys_dir):
+            if not get_storage().exists(BUCKET_KEYS, object_name):
+                raise FileNotFoundError(
+                    f"Cannot delete: no key found for identifier '{identifier}'."
+                )
+            get_storage().delete(BUCKET_KEYS, object_name)
+            return
+
+        directory = KeyManager._resolve_dir(keys_dir)
+        path = KeyManager._object_path(object_name, directory)
+        if not path.exists():
+            raise FileNotFoundError(
+                f"Cannot delete: no key found for identifier '{identifier}'."
+            )
+        path.unlink()
+
+    @staticmethod
+    def _object_exists(object_name: str, keys_dir: Path | None = None) -> bool:
+        if KeyManager._use_storage(keys_dir):
+            return get_storage().exists(BUCKET_KEYS, object_name)
+
+        directory = KeyManager._resolve_dir(keys_dir)
+        return KeyManager._object_path(object_name, directory).exists()
 
     # ------------------------------------------------------------------
-    # Public API
+    # Public API — Vault Master Symmetric Keys
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -82,151 +166,168 @@ class KeyManager:
         identifier: str,
         keys_dir: Path | None = None,
     ) -> Path:
-        """
-        Persist *key* bytes to disk under ``keys/<identifier>.key``.
-
-        Parameters
-        ----------
-        key : bytes
-            Raw key bytes returned by :meth:`MartabakCipherEngine.encrypt_data`.
-        identifier : str
-            A unique string (e.g., a UUID) that the backend stores in the DB
-            and uses later to retrieve the key.
-        keys_dir : Path | None
-            Override the storage location (defaults to the storage backend:
-            Supabase ``keys`` bucket in production, ``keys/`` otherwise).
-
-        Returns
-        -------
-        Path
-            Path (local backend) or object name (storage backend) of the
-            written key.
-
-        Raises
-        ------
-        ValueError
-            If *identifier* is empty or contains path-separators.
-        """
-        if not identifier or identifier != Path(identifier).name:
-            raise ValueError(
-                f"Invalid key identifier: '{identifier}'. "
-                "Must be a plain filename with no path separators."
-            )
-
-        if KeyManager._use_storage(keys_dir):
-            object_name = get_storage().upload(
-                BUCKET_KEYS, f"{identifier}.key", key
-            )
-            return Path(object_name)
-
-        directory = KeyManager._resolve_dir(keys_dir)
-        path = KeyManager._key_path(identifier, directory)
-
-        path.write_bytes(key)
-        # Restrict the key file to owner read/write only
-        os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)
-
-        return path
+        """Persist *key* bytes under ``<identifier>.key`` (0o600 locally)."""
+        safe_id = KeyManager._validate_identifier(identifier)
+        return KeyManager._save_object(f"{safe_id}.key", key, keys_dir=keys_dir)
 
     @staticmethod
     def load_key(
         identifier: str,
         keys_dir: Path | None = None,
     ) -> bytes:
-        """
-        Retrieve the key bytes for *identifier*.
-
-        Parameters
-        ----------
-        identifier : str
-            The same identifier that was passed to :meth:`save_key`.
-        keys_dir : Path | None
-            Override the storage location.
-
-        Returns
-        -------
-        bytes
-            The raw key bytes.
-
-        Raises
-        ------
-        FileNotFoundError
-            If no key file exists for *identifier*.
-        """
-        if KeyManager._use_storage(keys_dir):
-            return get_storage().download(BUCKET_KEYS, f"{identifier}.key")
-
-        directory = KeyManager._resolve_dir(keys_dir)
-        path = KeyManager._key_path(identifier, directory)
-
-        if not path.exists():
-            raise FileNotFoundError(
-                f"No key found for identifier '{identifier}' in {directory}."
-            )
-
-        return path.read_bytes()
+        """Retrieve the key bytes for *identifier*."""
+        safe_id = KeyManager._validate_identifier(identifier)
+        return KeyManager._load_object(f"{safe_id}.key", safe_id, keys_dir=keys_dir)
 
     @staticmethod
     def delete_key(
         identifier: str,
         keys_dir: Path | None = None,
     ) -> None:
-        """
-        Permanently remove the key file for *identifier*.
-
-        Call this after a file has been decrypted and delivered to the user,
-        or when a file record is deleted from the system.
-
-        Parameters
-        ----------
-        identifier : str
-            The identifier whose key should be deleted.
-        keys_dir : Path | None
-            Override the storage directory.
-
-        Raises
-        ------
-        FileNotFoundError
-            If the key file does not exist.
-        """
-        if KeyManager._use_storage(keys_dir):
-            if not get_storage().exists(BUCKET_KEYS, f"{identifier}.key"):
-                raise FileNotFoundError(
-                    f"Cannot delete: no key found for identifier '{identifier}'."
-                )
-            get_storage().delete(BUCKET_KEYS, f"{identifier}.key")
-            return
-
-        directory = KeyManager._resolve_dir(keys_dir)
-        path = KeyManager._key_path(identifier, directory)
-
-        if not path.exists():
-            raise FileNotFoundError(
-                f"Cannot delete: no key found for identifier '{identifier}'."
-            )
-
-        path.unlink()
+        """Permanently remove the key file for *identifier*."""
+        safe_id = KeyManager._validate_identifier(identifier)
+        KeyManager._delete_object(f"{safe_id}.key", safe_id, keys_dir=keys_dir)
 
     @staticmethod
     def key_exists(
         identifier: str,
         keys_dir: Path | None = None,
     ) -> bool:
+        """Return ``True`` if a key file exists for *identifier*."""
+        safe_id = KeyManager._validate_identifier(identifier)
+        return KeyManager._object_exists(f"{safe_id}.key", keys_dir=keys_dir)
+
+    # ------------------------------------------------------------------
+    # Public API — Ephemeral Share Symmetric Keys (Tugas 2)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def save_share_key(
+        key: bytes,
+        share_id: str | int,
+        keys_dir: Path | None = None,
+    ) -> Path:
+        """Persist an ephemeral symmetric share key under ``share_<share_id>.key``."""
+        if not isinstance(key, (bytes, bytearray)) or not key:
+            raise ValueError("Share key must be non-empty bytes")
+        safe_id = KeyManager._validate_identifier(share_id, allow_int=True)
+        return KeyManager._save_object(
+            f"share_{safe_id}.key", bytes(key), keys_dir=keys_dir
+        )
+
+    @staticmethod
+    def load_share_key(
+        share_id: str | int,
+        keys_dir: Path | None = None,
+    ) -> bytes:
+        """Retrieve the ephemeral symmetric share key for *share_id*."""
+        safe_id = KeyManager._validate_identifier(share_id, allow_int=True)
+        return KeyManager._load_object(
+            f"share_{safe_id}.key", f"share_{safe_id}", keys_dir=keys_dir
+        )
+
+    @staticmethod
+    def delete_share_key(
+        share_id: str | int,
+        keys_dir: Path | None = None,
+    ) -> None:
+        """Revoke and delete the stored ephemeral share key for *share_id*."""
+        safe_id = KeyManager._validate_identifier(share_id, allow_int=True)
+        KeyManager._delete_object(
+            f"share_{safe_id}.key", f"share_{safe_id}", keys_dir=keys_dir
+        )
+
+    @staticmethod
+    def share_key_exists(
+        share_id: str | int,
+        keys_dir: Path | None = None,
+    ) -> bool:
+        """Return ``True`` if a share key exists for *share_id*."""
+        safe_id = KeyManager._validate_identifier(share_id, allow_int=True)
+        return KeyManager._object_exists(f"share_{safe_id}.key", keys_dir=keys_dir)
+
+    # ------------------------------------------------------------------
+    # Public API — Asymmetric RSA Credentials (Tugas 2)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def save_rsa_keypair(
+        user_identifier: str | int,
+        private_key_pem: str,
+        public_key_pem: str,
+        keys_dir: Path | None = None,
+    ) -> dict[str, Path]:
         """
-        Return ``True`` if a key file exists for *identifier*, else ``False``.
-
-        Useful for backend validation before attempting decryption.
-
-        Parameters
-        ----------
-        identifier : str
-            The identifier to check.
-        keys_dir : Path | None
-            Override the storage location.
+        Persist a user's RSA PEM keypair under ``rsa_<user_identifier>.priv.pem``
+        (0o600 locally) and ``rsa_<user_identifier>.pub.pem``.
         """
-        if KeyManager._use_storage(keys_dir):
-            return get_storage().exists(BUCKET_KEYS, f"{identifier}.key")
+        if not isinstance(private_key_pem, str) or not private_key_pem.strip():
+            raise ValueError("private_key_pem must be a non-empty string")
+        if not isinstance(public_key_pem, str) or not public_key_pem.strip():
+            raise ValueError("public_key_pem must be a non-empty string")
 
-        directory = KeyManager._resolve_dir(keys_dir)
-        path = KeyManager._key_path(identifier, directory)
-        return path.exists()
+        safe_id = KeyManager._validate_identifier(user_identifier, allow_int=True)
+        priv_path = KeyManager._save_object(
+            f"rsa_{safe_id}.priv.pem",
+            private_key_pem.encode("utf-8"),
+            keys_dir=keys_dir,
+            restrict_owner_only=True,
+        )
+        pub_path = KeyManager._save_object(
+            f"rsa_{safe_id}.pub.pem",
+            public_key_pem.encode("utf-8"),
+            keys_dir=keys_dir,
+            restrict_owner_only=False,
+        )
+        return {
+            "private_key_path": priv_path,
+            "public_key_path": pub_path,
+        }
+
+    @staticmethod
+    def load_rsa_private_key(
+        user_identifier: str | int,
+        keys_dir: Path | None = None,
+    ) -> str:
+        """Retrieve a user's RSA private key PEM."""
+        safe_id = KeyManager._validate_identifier(user_identifier, allow_int=True)
+        return KeyManager._load_object(
+            f"rsa_{safe_id}.priv.pem", f"rsa_{safe_id}.priv", keys_dir=keys_dir
+        ).decode("utf-8")
+
+    @staticmethod
+    def load_rsa_public_key(
+        user_identifier: str | int,
+        keys_dir: Path | None = None,
+    ) -> str:
+        """Retrieve a user's RSA public key PEM."""
+        safe_id = KeyManager._validate_identifier(user_identifier, allow_int=True)
+        return KeyManager._load_object(
+            f"rsa_{safe_id}.pub.pem", f"rsa_{safe_id}.pub", keys_dir=keys_dir
+        ).decode("utf-8")
+
+    @staticmethod
+    def delete_rsa_keypair(
+        user_identifier: str | int,
+        keys_dir: Path | None = None,
+    ) -> None:
+        """Delete both RSA private and public PEM files for *user_identifier*."""
+        safe_id = KeyManager._validate_identifier(user_identifier, allow_int=True)
+        KeyManager._delete_object(
+            f"rsa_{safe_id}.priv.pem", f"rsa_{safe_id}.priv", keys_dir=keys_dir
+        )
+        if KeyManager._object_exists(f"rsa_{safe_id}.pub.pem", keys_dir=keys_dir):
+            KeyManager._delete_object(
+                f"rsa_{safe_id}.pub.pem", f"rsa_{safe_id}.pub", keys_dir=keys_dir
+            )
+
+    @staticmethod
+    def rsa_keypair_exists(
+        user_identifier: str | int,
+        keys_dir: Path | None = None,
+    ) -> bool:
+        """Return ``True`` if both RSA private and public keys exist for *user_identifier*."""
+        safe_id = KeyManager._validate_identifier(user_identifier, allow_int=True)
+        return KeyManager._object_exists(
+            f"rsa_{safe_id}.priv.pem", keys_dir=keys_dir
+        ) and KeyManager._object_exists(f"rsa_{safe_id}.pub.pem", keys_dir=keys_dir)

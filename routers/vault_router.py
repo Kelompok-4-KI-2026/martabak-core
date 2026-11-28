@@ -22,6 +22,8 @@ from core.inspector import inspect_vault_payload
 from core.key_manager import KeyManager
 from core.storage_client import BUCKET_ENCRYPTED, get_storage
 from database import get_db
+from models.share_request import ShareRequest
+from models.shared_access import SharedAccessGrant
 from models.user import User
 from models.vault_file import VaultFile
 from schemas.vault_schema import VaultFileOut, VaultUploadResponse
@@ -256,6 +258,21 @@ def delete_vault_file(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="File not found or access denied.",
         )
+
+    # Clean up any sharing grants and requests referencing this file
+    grants = (
+        db.query(SharedAccessGrant)
+        .filter(SharedAccessGrant.file_id == file_record.id)
+        .all()
+    )
+    for grant in grants:
+        try:
+            get_storage().delete(BUCKET_ENCRYPTED, grant.reencrypted_filepath)
+        except Exception:
+            pass
+        db.delete(grant)
+
+    db.query(ShareRequest).filter(ShareRequest.file_id == file_record.id).delete()
 
     # Clean up storage object
     try:

@@ -20,6 +20,8 @@ def get_db():
 
 
 def init_db():
+    import models  # noqa: F401 — ensure all ORM tables are registered before create_all
+
     Base.metadata.create_all(bind=engine)
     with engine.connect() as conn:
         try:
@@ -37,6 +39,8 @@ def init_db():
                 conn.execute(text("ALTER TABLE users ADD COLUMN full_name VARCHAR(150)"))
             if cols and "outlet_name" not in cols:
                 conn.execute(text("ALTER TABLE users ADD COLUMN outlet_name VARCHAR(150)"))
+            if cols and "public_key_pem" not in cols:
+                conn.execute(text("ALTER TABLE users ADD COLUMN public_key_pem TEXT"))
             conn.commit()
         except Exception:
             pass
