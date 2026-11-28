@@ -121,6 +121,88 @@ Person 4 should structure the final written report into these 4 concise sections
 
 * [ ] Benchmark script executes cleanly (`python benchmarks/runner.py`) and generates `report_data.json`.
 * [ ] Final 2-page A4 report draft is compiled, addressing all assignment criteria with human interpretation.
-
-
 * [ ] AI interaction logs and screenshots are packaged for submission.
+
+---
+
+## 🚀 TUGAS 2: CROSS-USER DATA SHARING BENCHMARKING & 2-PAGE A4 REPORT SPECIFICATION
+
+### **1. Role Overview & Objectives**
+In **Tugas 2**, Martabak Core expands into cross-user decentralized sharing (franchisee requesting HQ proprietary recipes, HQ requesting franchisee verification scans). Person 4 is responsible for:
+1. **Hybrid Cryptography & Sharing Flow Benchmarking**: Measuring the performance characteristics of RSA-OAEP key wrapping, key generation, and the end-to-end request-approval-decrypt lifecycle.
+2. **Authoring the Official 2-Page A4 Academic/Technical Report (`docs/LAPORAN_TUGAS_2.md`)**: Rigorously addressing the three assignment prompts (Business Scenario & Need, Architectural Design Justifications, and Security Threat Analysis of "What Can Go Wrong").
+3. **AI Documentation Package**: Curating AI interaction links, verification logs, and human-in-the-loop audit records.
+
+---
+
+### **2. Benchmark Suite: `benchmarks/share_runner.py`**
+
+#### **2.1 Metrics to Capture**
+Create `benchmarks/share_runner.py` measuring:
+1. **Asymmetric Keypair Generation Latency**:
+   - RSA-2048 vs RSA-3072 vs RSA-4096 (Mean, Median, P95 across 20 iterations).
+2. **Key Wrapping & Unwrapping Performance**:
+   - RSA-OAEP (SHA-256) wrapping of 256-bit AES ephemeral keys.
+   - Processing time (microseconds / ms) and memory footprint.
+3. **Payload & Armoring Overhead**:
+   - Raw binary key (32 bytes) vs RSA-OAEP ciphertext (256 bytes for 2048-bit key) vs Base64/ASCII-armored token (`MARTABAK-SHARE-V1-...`, ~380 chars).
+   - Delivery suitability analysis for WhatsApp (SMS/text length limits, character escaping).
+4. **End-to-End Latency Breakdown**:
+   - Request creation -> Owner approval & key generation -> RSA wrapping -> Simulated recipient unwrap -> Decryption of 100KB, 5MB, and 25MB sample files.
+
+#### **2.2 Execution & Outputs**
+- Command: `python benchmarks/share_runner.py`
+- Output: `benchmarks/share_benchmark_data.json`
+- Visualization: Generates formatted ASCII comparison tables and optional Markdown summary tables for direct inclusion in the final report.
+
+---
+
+### **3. Two-Page A4 Report Structure (`docs/LAPORAN_TUGAS_2.md`)**
+
+The report must adhere strictly to a 2-page A4 density constraint, concise academic/technical Indonesian phrasing, and cover the three required sections:
+
+#### **Section 1: Skenario Bisnis & Kebutuhan Berbagi Data (Business Context)**
+- **Konteks Operasional Martabak Core**:
+  - Jaringan waralaba martabak modern memiliki hierarki: Kantor Pusat (HQ) dan Mitra Cabang (Franchisees).
+  - Dokumen sensitif terbagi:
+    1. *Aset Rahasia HQ*: Resep bumbu inti martabak manis/asin, rasio fermentasi adonan, video SOP teknik memanggang.
+    2. *Data Privat Mitra*: Scan KTP penanggung jawab cabang, NPWP badan usaha, laporan omzet harian mentah.
+- **Mengapa Berbagi Data Dibutuhkan**:
+  - Mitra baru butuh akses bertahap ke resep spesifik tanpa mengekspos master vault HQ secara permanen.
+  - HQ membutuhkan verifikasi identitas mitra untuk perpanjangan lisensi waralaba atas dasar *need-to-know*.
+- **Bagaimana Pengguna Memanfaatkannya**:
+  - Alur berbasis permohonan (*pull-request model*): Mitra meminta akses file tertentu dengan alasan bisnis jelas.
+  - Pemilik data memegang kendali penuh persetujuan (*owner-centric authorization*).
+
+#### **Section 2: Justifikasi Keputusan Desain Arsitektur & Kriptografi**
+- **1. Arsitektur Kriptografi Hibrida (Hybrid Cryptography)**:
+  - Mengapa simetris untuk file (AES-256-CBC) dan asimetris untuk kunci (RSA-2048 OAEP): Kinerja enkripsi file besar tetap instan, sedangkan distribusi kunci aman tanpa *shared secret* awal.
+- **2. Distribusi Kunci Di Luar Aplikasi (Out-of-Band via WhatsApp/Email)**:
+  - Mengapa kunci tidak dikirimkan/disimpan mentah di server: Prinsip *Separation of Channels*. Jika database server Martabak Core diretas (data leak), penyerang tetap tidak memiliki kunci enkripsi karena kunci dikirimkan melalui kanal terpisah langsung ke pengguna.
+- **3. Enkripsi Kunci Simetris Menggunakan Kunci Publik Penerima**:
+  - Walaupun dikirim via WhatsApp (pihak ketiga yang tidak tepercaya), token kunci aman karena dienkripsi asimetris dengan RSA Public Key penerima. Pihak penyadap atau WhatsApp Meta tidak dapat membaca kunci tersebut.
+- **4. Penggunaan Kunci Simetris Ephemeral per Permohonan**:
+  - Pemilik dokumen tidak membagikan Master Vault Key miliknya, melainkan mendekripsi file lokal dan mengenkripsinya kembali dengan *Ephemeral Share Key* unik per penerima. Jika satu kunci mitra bocor, brankas pribadi pemilik tetap aman (*isolation of compromise*).
+
+#### **Section 3: Analisis Keamanan — "Apa Saja yang Dapat Salah?" (Threat Modeling)**
+Lakukan analisis ancaman komprehensif terhadap skenario berbagi data:
+1. **Penyadapan Saluran Out-of-Band (WhatsApp/Email Eavesdropping)**:
+   - *Risiko*: WhatsApp diintip atau email forward bocor.
+   - *Mitigasi Desain*: Token dilindungi RSA-OAEP SHA-256. Hanya Private Key milik pemohon yang dapat membukanya di browser lokal.
+2. **Kompromi Server Martabak Core (Untrusted/Compromised Central Server)**:
+   - *Risiko*: Server database dikuasai peretas.
+   - *Mitigasi Desain*: Server hanya menyimpan ciphertext terenkripsi dan permohonan akses berstatus. Server tidak pernah menerima atau menyimpan Private Key pengguna.
+3. **Pemberian Akses Berlebih & Kegagalan Pencabutan (Access Revocation & Replay)**:
+   - *Risiko*: Mitra yang sudah putus kontrak masih menyimpan salinan token.
+   - *Mitigasi Desain*: Status grant dapat dicabut (`revoked`) di database sehingga server menolak unduhan ciphertext file bersama.
+4. **Kebocoran File di Sisi Klien Penerima (Malicious / Negligent Recipient)**:
+   - *Risiko*: Mitra yang berhak mengunduh file kemudian membocorkan file plaintext ke publik.
+   - *Mitigasi & Batasan*: Masalah fundamental DRM. Solusi prosedural: Watermarking metadata pemilik pada file terdekripsi dan perjanjian kerahasiaan hukum (NDA).
+
+---
+
+### **4. Deliverables & Definition of Done**
+- [ ] `benchmarks/share_runner.py` implemented and verified with accurate metrics.
+- [ ] `docs/LAPORAN_TUGAS_2.md` written in professional Indonesian, structured to fit exactly 2 A4 pages.
+- [ ] Verification tables (latency, payload sizes) embedded in the report.
+- [ ] AI conversation archive and prompt documentation validated for academic integrity.
