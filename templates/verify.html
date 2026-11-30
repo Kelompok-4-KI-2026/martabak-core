@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% block title %}Verifikasi Tanda Tangan PDF | Martabak Core{% endblock %}
+
+{% block content %}
+<div class="max-w-[980px] w-full mx-auto px-4 sm:px-6 py-8 flex-1 flex flex-col gap-6 stagger-in">
+
+    <!-- ═══ HEADER ═══ -->
+    <section style="border-bottom: 1px solid var(--ink-2); padding-bottom: 1.25rem; display: flex; flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+        <div>
+            <span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--accent-ink); text-transform: uppercase; letter-spacing: 0.05em;">
+                Verifikasi Publik &middot; PKCS#7 / CMS
+            </span>
+            <h1 style="font-family: 'Young Serif', Georgia, serif; font-size: clamp(1.7rem, 3vw, 2.3rem); line-height: 1.15; color: var(--ink-primary); margin-top: 0.25rem;">
+                Verifikasi keabsahan <em>dokumen PDF</em>
+            </h1>
+            <p style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 14px; color: var(--ink-muted); margin-top: 0.3rem;">
+                Periksa integritas dokumen dan validitas tanda tangan digital tertanam (<code style="font-family: 'Martian Mono', monospace; font-size: 12px;">/ByteRange</code> &amp; <code style="font-family: 'Martian Mono', monospace; font-size: 12px;">/Contents</code>) tanpa perlu masuk akun.
+            </p>
+        </div>
+
+        <div style="display: flex; gap: 0.5rem;">
+            {% if user %}
+            <a href="/dashboard" style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; padding: 0.5rem 0.85rem; background: var(--choco); color: var(--ink-primary); border: 1px solid #4a3426; border-radius: 2px; text-decoration: none;">
+                &larr; Kembali ke Dashboard
+            </a>
+            {% else %}
+            <a href="/login" style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; padding: 0.5rem 0.85rem; background: var(--accent); color: var(--accent-text); border: 1px solid var(--accent-dk); border-radius: 2px; text-decoration: none; font-weight: 600;">
+                Masuk ke Vault
+            </a>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- ═══ FORM UPLOAD VERIFIKASI ═══ -->
+    <section class="paper border border-rule p-6 sm:p-7 flex flex-col gap-5">
+        <form id="verify-pdf-form" class="space-y-5">
+            <div>
+                <label for="verify-pdf-file" class="field-label">Unggah Dokumen PDF Bertanda Tangan</label>
+                <div id="verify-dropzone"
+                     style="border: 1.5px dashed var(--rule); background: var(--cream-2); padding: 1.75rem 1.25rem; text-align: center; border-radius: 2px; cursor: pointer; transition: border-color 0.15s;"
+                     onclick="document.getElementById('verify-pdf-file').click()">
+                    <input type="file" id="verify-pdf-file" name="file" accept=".pdf,application/pdf" required class="hidden">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--paper-muted)" stroke-width="1.5" style="margin: 0 auto 0.6rem;">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <path d="M9 15l2 2 4-4"/>
+                    </svg>
+                    <div id="verify-file-label" style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 14px; font-weight: 600; color: var(--paper-primary);">
+                        Klik untuk memilih file PDF atau seret ke sini
+                    </div>
+                    <div style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted); margin-top: 0.25rem;">
+                        Mendukung standar Adobe PPKLite / adbe.pkcs7.detached (SHA-256 + RSA)
+                    </div>
+                </div>
+            </div>
+
+            <details style="border-top: 1px solid var(--rule); padding-top: 0.75rem;">
+                <summary style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13px; font-weight: 600; color: var(--paper-primary); cursor: pointer;">
+                    Opsi Lanjutan: Cocokkan dengan Kunci Publik RSA Penandatangan (Opsional)
+                </summary>
+                <div class="mt-3">
+                    <textarea id="verify-expected-pubkey" name="expected_public_key_pem" rows="4"
+                              placeholder="-----BEGIN PUBLIC KEY-----&#10;...&#10;-----END PUBLIC KEY-----"
+                              style="width: 100%; font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; background: var(--cream-2); border: 1px solid var(--rule); padding: 0.65rem; color: var(--paper-primary); border-radius: 2px; outline: none;"></textarea>
+                    <p style="font-size: 12px; color: var(--paper-muted); margin-top: 0.3rem;">
+                        Kosongkan jika ingin memverifikasi integritas terhadap sertifikat X.509 tertanam dan mencocokkan otomatis dengan registri Martabak Core.
+                    </p>
+                </div>
+            </details>
+
+            <button type="submit" id="btn-verify-submit" class="btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <polyline points="9 12 11 14 15 10"/>
+                </svg>
+                <span>Verifikasi Integritas &amp; Tanda Tangan PDF</span>
+            </button>
+        </form>
+    </section>
+
+    <!-- ═══ HASIL VERIFIKASI ═══ -->
+    <section id="verify-result-card" class="hidden paper border border-rule p-6 sm:p-7 flex flex-col gap-5">
+        <!-- Status Banner -->
+        <div id="verify-status-banner" style="padding: 1rem 1.25rem; border-radius: 2px; border: 1px solid transparent;">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+                <span id="verify-status-badge" style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.04em;"></span>
+                <span id="verify-subfilter-pill" style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted);"></span>
+            </div>
+            <p id="verify-status-message" style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 14px; margin-top: 0.45rem; line-height: 1.5;"></p>
+        </div>
+
+        <!-- Registered Martabak Core Signer Badge -->
+        <div id="verify-registered-box" class="hidden" style="background: #f0f7f1; border: 1px solid #9cc7a1; padding: 0.85rem 1rem; border-radius: 2px;">
+            <div style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: #2b5930; font-weight: 600; text-transform: uppercase;">
+                &#10003; Identitas Penandatangan Terverifikasi di Registri Martabak Core
+            </div>
+            <div id="verify-registered-details" style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13.5px; color: var(--paper-primary); margin-top: 0.25rem;"></div>
+        </div>
+
+        <!-- Forensic Details Grid -->
+        <div id="verify-details-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4" style="font-size: 13px;"></div>
+    </section>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    const fileInput = document.getElementById('verify-pdf-file');
+    const fileLabel = document.getElementById('verify-file-label');
+    const dropzone = document.getElementById('verify-dropzone');
+    const form = document.getElementById('verify-pdf-form');
+
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files && fileInput.files[0]) {
+            fileLabel.textContent = `File terpilih: ${fileInput.files[0].name} (${(fileInput.files[0].size / 1024).toFixed(1)} KB)`;
+        }
+    });
+
+    dropzone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropzone.style.borderColor = 'var(--accent)';
+    });
+    dropzone.addEventListener('dragleave', () => {
+        dropzone.style.borderColor = 'var(--rule)';
+    });
+    dropzone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropzone.style.borderColor = 'var(--rule)';
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+            fileInput.files = e.dataTransfer.files;
+            fileLabel.textContent = `File terpilih: ${fileInput.files[0].name} (${(fileInput.files[0].size / 1024).toFixed(1)} KB)`;
+        }
+    });
+
+    function boolBadge(val, okText = 'YA', failText = 'TIDAK') {
+        if (val === true) return `<span style="color: #2b5930; font-weight: 600;">&#10003; ${okText}</span>`;
+        if (val === false) return `<span style="color: #8f1d1d; font-weight: 600;">&#10007; ${failText}</span>`;
+        return `<span style="color: var(--paper-muted);">-</span>`;
+    }
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return '-';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!fileInput.files || !fileInput.files[0]) {
+            window.showToast('Pilih file PDF terlebih dahulu.', 'err');
+            return;
+        }
+
+        const btn = document.getElementById('btn-verify-submit');
+        btn.disabled = true;
+        btn.style.opacity = '0.7';
+
+        const fd = new FormData();
+        fd.append('file', fileInput.files[0]);
+        const expectedPub = document.getElementById('verify-expected-pubkey').value.trim();
+        if (expectedPub) {
+            fd.append('expected_public_key_pem', expectedPub);
+        }
+
+        try {
+            const resp = await fetch('/api/v1/signature/verify', { method: 'POST', body: fd });
+            const data = await resp.json();
+            if (!resp.ok) {
+                window.showToast(data.detail || 'Gagal memverifikasi dokumen.', 'err');
+                return;
+            }
+            renderVerificationResult(data);
+        } catch (err) {
+            window.showToast('Kesalahan jaringan saat memverifikasi PDF.', 'err');
+        } finally {
+            btn.disabled = false;
+            btn.style.opacity = '1';
+        }
+    });
+
+    function renderVerificationResult(d) {
+        const card = document.getElementById('verify-result-card');
+        const banner = document.getElementById('verify-status-banner');
+        const badge = document.getElementById('verify-status-badge');
+        const subfilterPill = document.getElementById('verify-subfilter-pill');
+        const msg = document.getElementById('verify-status-message');
+        const regBox = document.getElementById('verify-registered-box');
+        const regDetails = document.getElementById('verify-registered-details');
+        const grid = document.getElementById('verify-details-grid');
+
+        card.classList.remove('hidden');
+
+        if (d.is_valid && d.status === 'VALID') {
+            banner.style.background = '#eef7ef';
+            banner.style.borderColor = '#6da774';
+            badge.style.color = '#2b5930';
+            badge.textContent = 'STATUS: TANDA TANGAN VALID & DOKUMEN UTUH';
+        } else if (d.status === 'UNSIGNED') {
+            banner.style.background = '#fdf6e7';
+            banner.style.borderColor = '#d49b28';
+            badge.style.color = '#8a600e';
+            badge.textContent = 'STATUS: TIDAK BERTANDA TANGAN (UNSIGNED)';
+        } else {
+            banner.style.background = '#fceeee';
+            banner.style.borderColor = '#c95c5c';
+            badge.style.color = '#8f1d1d';
+            badge.textContent = `STATUS: ${d.status} (TIDAK VALID)`;
+        }
+
+        subfilterPill.textContent = d.subfilter ? `SubFilter: /${d.subfilter}` : '';
+        msg.textContent = d.message || '';
+
+        if (d.registered_signer) {
+            regBox.classList.remove('hidden');
+            const rs = d.registered_signer;
+            regDetails.innerHTML = `<strong>${escapeHtml(rs.full_name || rs.username)}</strong> (<code style="font-family:'Martian Mono',monospace;font-size:12px;">@${escapeHtml(rs.username)}</code>) &mdash; ${escapeHtml(rs.outlet_name || 'Martabak Core Vault')}`;
+        } else {
+            regBox.classList.add('hidden');
+        }
+
+        const rows = [
+            ['Penandatangan (CN / Nama)', escapeHtml(d.signer_name)],
+            ['Waktu Tanda Tangan (UTC)', escapeHtml(d.signing_time)],
+            ['Alasan (/Reason)', escapeHtml(d.reason)],
+            ['Lokasi (/Location)', escapeHtml(d.location)],
+            ['Integritas Hash (SHA-256)', boolBadge(d.digest_match, 'COCOK (UTUH)', 'TIDAK COCOK (DIMODIFIKASI)')],
+            ['Validitas Kriptografi RSA', boolBadge(d.signature_valid, 'VALID', 'TIDAK VALID')],
+            ['Validitas Sertifikat X.509', boolBadge(d.certificate_signature_valid, 'VALID', 'TIDAK VALID')],
+            ['Cakupan Penuh /ByteRange', boolBadge(d.covers_whole_document, '100% DOKUMEN TERCAKUP', `ADA ${d.trailing_unsigned_bytes ?? '?'} BYTE TAK TERTANDATANGANI`)],
+            ['Algoritma', `${escapeHtml(d.signature_algorithm)} (${escapeHtml(d.public_key_bits ? d.public_key_bits + '-bit' : '-')})`],
+            ['/ByteRange', d.byte_range ? `<code style="font-family:'Martian Mono',monospace;font-size:11px;">[${d.byte_range.join(', ')}]</code>` : '-'],
+            ['SHA-256 Dokumen', d.document_sha256 ? `<code style="font-family:'Martian Mono',monospace;font-size:10.5px;word-break:break-all;">${escapeHtml(d.document_sha256)}</code>` : '-'],
+            ['Fingerprint Kunci Publik', d.public_key_fingerprint ? `<code style="font-family:'Martian Mono',monospace;font-size:10.5px;word-break:break-all;">${escapeHtml(d.public_key_fingerprint)}</code>` : '-'],
+        ];
+
+        grid.innerHTML = rows.map(([label, val]) => `
+            <div style="background: var(--cream-2); border: 1px solid var(--rule); padding: 0.65rem 0.85rem; border-radius: 2px;">
+                <div style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 10.5px; color: var(--paper-muted); text-transform: uppercase;">${label}</div>
+                <div style="margin-top: 0.25rem; color: var(--paper-primary);">${val}</div>
+            </div>
+        `).join('');
+    }
+</script>
+{% endblock %}

@@ -54,6 +54,12 @@
                             title="Buka Berkas yang Diterima via WhatsApp/Email">
                         Buka Token OOB
                     </button>
+                    <button type="button" onclick="openSignPdfModal()"
+                            style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; font-weight: 600; padding: 0.45rem 0.75rem; background: #2f5734; color: #f3efe6; border: 1px solid #487d4e; border-radius: 2px; cursor: pointer; transition: transform 0.12s;"
+                            onmouseover="this.style.transform='translateY(-1px)'" onmouseout="this.style.transform='none'"
+                            title="Tandatangani Dokumen PDF dengan PKCS#7/CMS">
+                        Tandatangani PDF
+                    </button>
                 </div>
             </div>
         </div>
@@ -186,6 +192,12 @@
                     <button type="button" role="tab" id="tab-btn-outgoing" onclick="switchLedgerTab('outgoing')" class="ledger-tab-btn" aria-selected="false">
                         <span>Berkas Dibagikan</span>
                         <span class="badge-count" id="badge-outgoing">0</span>
+                    </button>
+
+                    <!-- Tab 5: Riwayat Tanda Tangan PDF (Tugas 3) -->
+                    <button type="button" role="tab" id="tab-btn-signatures" onclick="switchLedgerTab('signatures')" class="ledger-tab-btn" aria-selected="false">
+                        <span>Tanda Tangan PDF</span>
+                        <span class="badge-count" id="badge-signatures">0</span>
                     </button>
                 </div>
 
@@ -397,6 +409,28 @@
                 </table>
             </div>
 
+            <!-- ─── TAB 5 PANEL: RIWAYAT TANDA TANGAN PDF (TUGAS 3) ─── -->
+            <div id="panel-signatures" class="overflow-x-auto hidden">
+                <table class="ledger-table" id="signatures-table">
+                    <thead>
+                        <tr>
+                            <th>Dokumen Bertanda Tangan</th>
+                            <th>Alasan</th>
+                            <th>SHA-256 Dokumen</th>
+                            <th>Standar</th>
+                            <th style="text-align: right;">Waktu</th>
+                        </tr>
+                    </thead>
+                    <tbody id="signatures-tbody">
+                        <tr>
+                            <td colspan="5" style="text-align: center; padding: 2.5rem; color: var(--paper-muted); font-size: 13px;">
+                                Memuat riwayat tanda tangan PDF...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
             <!-- Footer tabel -->
             <div style="padding: 0.6rem 1rem; border-top: 1px solid var(--rule); font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted); display: flex; justify-content: space-between; align-items: center;">
                 <span>Total: <span id="row-count">{{ files|length if files else 0 }}</span> rekaman</span>
@@ -407,8 +441,9 @@
     </div>
 </div>
 
-<!-- Modal-modal Tugas 2 -->
+<!-- Modal-modal Tugas 2 & Tugas 3 -->
 {% include "share_modals.html" %}
+{% include "signature_modal.html" %}
 
 {% endblock %}
 
@@ -509,7 +544,7 @@
     // ══════════════════════════════════════════════════════════════════════
     function switchLedgerTab(tabName) {
         currentTab = tabName;
-        const tabs = ['vault', 'catalog', 'incoming', 'outgoing'];
+        const tabs = ['vault', 'catalog', 'incoming', 'outgoing', 'signatures'];
         
         tabs.forEach(t => {
             const btn = document.getElementById(`tab-btn-${t}`);
@@ -548,6 +583,10 @@
             titleEl.textContent = 'Berkas dibagikan & permohonan keluar';
             subtitleEl.textContent = 'Status permohonan Anda dan berkas yang siap didekripsi';
             loadOutgoingAndGrants();
+        } else if (tabName === 'signatures') {
+            titleEl.textContent = 'Riwayat tanda tangan digital PDF';
+            subtitleEl.textContent = 'Log audit dokumen PDF bertanda tangan PKCS#7 / CMS tertanam';
+            loadSignatureHistory();
         }
 
         if (searchInput) searchInput.value = '';
@@ -1262,13 +1301,173 @@ _(Kunci ini dienkripsi dengan RSA-OAEP menggunakan kunci publik Anda. Pihak luar
         });
     });
 
+    // ── Tugas 3: PDF Digital Signature Modal & Audit History ────────────
+    async function openSignPdfModal() {
+        const modal = document.getElementById('sign-pdf-modal');
+        if (!modal) return;
+        modal.classList.remove('hidden');
+
+        const pill = document.getElementById('sign-key-status-pill');
+        const detail = document.getElementById('sign-key-status-detail');
+        const noKeyBox = document.getElementById('sign-no-key-action');
+        const submitBtn = document.getElementById('btn-sign-pdf-submit');
+
+        pill.className = 'status-pill status-pending';
+        pill.textContent = 'Memeriksa...';
+        detail.textContent = '';
+
+        try {
+            const res = await fetch('/api/v1/signature/key-status');
+            if (!res.ok) throw new Error('Gagal memeriksa status kunci');
+            const st = await res.json();
+            if (st.has_keypair) {
+                pill.className = 'status-pill status-approved';
+                pill.textContent = `AKTIF (RSA-${st.key_bits || 2048})`;
+                detail.textContent = `Fingerprint SHA-256: ${st.public_key_fingerprint || '-'}`;
+                noKeyBox.classList.add('hidden');
+                if (submitBtn) submitBtn.disabled = false;
+            } else {
+                pill.className = 'status-pill status-rejected';
+                pill.textContent = 'BELUM ADA KUNCI';
+                detail.textContent = 'Anda belum memiliki pasangan kunci RSA. Bangkitkan pasangan kunci terlebih dahulu untuk menandatangani PDF.';
+                noKeyBox.classList.remove('hidden');
+                if (submitBtn) submitBtn.disabled = true;
+            }
+        } catch (err) {
+            pill.className = 'status-pill status-rejected';
+            pill.textContent = 'ERROR';
+            detail.textContent = err.message;
+        }
+    }
+
+    function closeSignPdfModal() {
+        const modal = document.getElementById('sign-pdf-modal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    function loadSignPemFile(input) {
+        if (!input.files || !input.files[0]) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            document.getElementById('sign-private-key').value = e.target.result || '';
+            window.showToast('File kunci privat .pem berhasil dimuat.', 'ok');
+        };
+        reader.readAsText(input.files[0]);
+    }
+
+    const signPdfForm = document.getElementById('sign-pdf-form');
+    if (signPdfForm) {
+        signPdfForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-sign-pdf-submit');
+            const pdfFile = document.getElementById('sign-pdf-file').files[0];
+            const privKey = document.getElementById('sign-private-key').value.trim();
+
+            if (!pdfFile || !privKey) {
+                window.showToast('Pilih dokumen PDF dan masukkan kunci privat RSA Anda.', 'err');
+                return;
+            }
+
+            btn.disabled = true;
+            btn.style.opacity = '0.7';
+
+            const fd = new FormData(signPdfForm);
+            try {
+                const resp = await fetch('/api/v1/signature/sign', { method: 'POST', body: fd });
+                if (!resp.ok) {
+                    const errData = await resp.json().catch(() => ({}));
+                    window.showToast(errData.detail || 'Gagal menandatangani PDF.', 'err', 5000);
+                    return;
+                }
+
+                const blob = await resp.blob();
+                const disp = resp.headers.get('Content-Disposition') || '';
+                const fnMatch = disp.match(/filename="([^"]+)"/);
+                const filename = fnMatch ? fnMatch[1] : 'dokumen_signed.pdf';
+
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+
+                const sha = resp.headers.get('X-Document-SHA256') || '';
+                window.showToast(`PDF berhasil ditandatangani & diunduh (${filename}). SHA-256: ${sha.slice(0, 12)}...`, 'ok', 5000);
+                signPdfForm.reset();
+                closeSignPdfModal();
+                loadSignatureHistory();
+                if (fd.get('save_to_vault')) {
+                    setTimeout(() => window.location.reload(), 1200);
+                }
+            } catch (err) {
+                window.showToast('Kesalahan jaringan saat menandatangani PDF.', 'err');
+            } finally {
+                btn.disabled = false;
+                btn.style.opacity = '1';
+            }
+        });
+    }
+
+    async function loadSignatureHistory() {
+        const tbody = document.getElementById('signatures-tbody');
+        if (!tbody) return;
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 2.5rem; color: var(--paper-muted); font-size: 13px;">Memuat riwayat tanda tangan...</td></tr>';
+
+        try {
+            const res = await fetch('/api/v1/signature/history');
+            if (!res.ok) throw new Error('Gagal memuat riwayat tanda tangan');
+            const items = await res.json();
+
+            document.getElementById('badge-signatures').textContent = items.length;
+            if (currentTab === 'signatures') {
+                document.getElementById('row-count').textContent = items.length;
+            }
+
+            if (items.length === 0) {
+                tbody.innerHTML = `
+                    <tr id="empty-row">
+                        <td colspan="5" style="padding: 3rem 1.5rem; text-align: center; color: var(--paper-muted);">
+                            <span style="font-family: 'Young Serif', Georgia, serif; font-size: 1.05rem; color: var(--paper-primary); display: block; margin-bottom: 0.35rem;">Belum ada dokumen PDF yang ditandatangani</span>
+                            Klik tombol <strong>Tandatangani PDF</strong> di atas untuk menyematkan tanda tangan digital PKCS#7/CMS.
+                        </td>
+                    </tr>`;
+                return;
+            }
+
+            tbody.innerHTML = items.map(item => `
+                <tr>
+                    <td>
+                        <div style="font-weight: 500; color: var(--paper-primary);">${escapeHtml(item.signed_filename)}</div>
+                        <div style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 10.5px; color: var(--paper-muted);">asal: ${escapeHtml(item.original_filename)}</div>
+                    </td>
+                    <td style="font-size: 12.5px; color: var(--paper-muted);">${escapeHtml(item.reason || '-')}</td>
+                    <td>
+                        <code style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-primary);" title="${escapeHtml(item.document_sha256)}">
+                            ${escapeHtml(item.document_sha256.slice(0, 16))}&hellip;
+                        </code>
+                    </td>
+                    <td><span class="status-pill status-approved">${escapeHtml(item.subfilter)}</span></td>
+                    <td style="text-align: right; font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted);">
+                        ${new Date(item.signed_at).toLocaleString('id-ID')}
+                    </td>
+                </tr>
+            `).join('');
+        } catch (err) {
+            tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; padding: 2rem; color: var(--err-paper); font-size: 13px;">${escapeHtml(err.message)}</td></tr>`;
+        }
+    }
+
     // ── Initial Badge Counts Sync ───────────────────────────────────────
     (async function initTabCounts() {
         try {
-            const [catRes, incRes, outRes] = await Promise.all([
+            const [catRes, incRes, outRes, sigRes] = await Promise.all([
                 fetch('/api/v1/share/catalog'),
                 fetch('/api/v1/share/requests/incoming'),
-                fetch('/api/v1/share/requests/outgoing')
+                fetch('/api/v1/share/requests/outgoing'),
+                fetch('/api/v1/signature/history')
             ]);
             if (catRes.ok) {
                 const cat = await catRes.json();
@@ -1282,6 +1481,10 @@ _(Kunci ini dienkripsi dengan RSA-OAEP menggunakan kunci publik Anda. Pihak luar
             if (outRes.ok) {
                 const out = await outRes.json();
                 document.getElementById('badge-outgoing').textContent = out.length;
+            }
+            if (sigRes.ok) {
+                const sigs = await sigRes.json();
+                document.getElementById('badge-signatures').textContent = sigs.length;
             }
         } catch (_) {}
     })();
