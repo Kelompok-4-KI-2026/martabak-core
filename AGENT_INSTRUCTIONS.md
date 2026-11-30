@@ -5,7 +5,6 @@ You are an expert AI coding assistant collaborating with a 4-person student team
 ## 🚨 MANDATORY EXECUTION RULES FOR AI AGENTS:
 1. **Never write the whole project at once.** Build files or functions one at a time. Do not dump massive unverified code blocks.
 2. **Strict Contract Adherence:** Do not alter API JSON schemas, route paths, or database structures defined in the project architecture without explicit human approval.
-3. **Branch Discipline:** Remind the user to code inside a feature branch (e.g., `feature/crypto-aes`, `feature/backend-auth`, `feature/frontend-ui`, `feature/benchmark-runner`) and never push raw code straight to `main` until tested and reviewed.
 4. **Atomic Commits:** Structure your code suggestions so the user can make small, frequent, meaningful git commits (vital for grading).
 
 ---
