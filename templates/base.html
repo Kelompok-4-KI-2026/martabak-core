@@ -583,14 +583,19 @@
             </a>
 
             <!-- Right Nav -->
-            {% if request is defined and request.url.path != '/login' and request.url.path != '/signup' %}
             <nav style="display: flex; align-items: center; gap: 1.5rem;">
+                <a href="/verify" id="nav-verify"
+                   style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 14px; color: var(--accent-ink); text-decoration: none; transition: color 0.15s ease;"
+                   onmouseover="this.style.color='var(--ink-primary)'" onmouseout="this.style.color='var(--accent-ink)'">
+                   Verifikasi PDF
+                </a>
+                {% if request is defined and request.url.path != '/login' and request.url.path != '/signup' %}
                 {% if user is defined and user %}
+                <span style="color: var(--choco); font-size: 0.75rem;">|</span>
                 <span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--ink-muted);">
                     {{ user.username }}
                 </span>
                 <span style="color: var(--choco); font-size: 0.75rem;">|</span>
-                {% endif %}
                 <a href="/dashboard" id="nav-dashboard"
                    style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 14px; color: var(--ink-muted); text-decoration: none; transition: color 0.15s ease;"
                    onmouseover="this.style.color='var(--ink-primary)'" onmouseout="this.style.color='var(--ink-muted)'">
@@ -601,8 +606,9 @@
                    onmouseover="this.style.color='var(--ink-primary)'" onmouseout="this.style.color='var(--ink-muted)'">
                    Keluar
                 </a>
+                {% endif %}
+                {% endif %}
             </nav>
-            {% endif %}
         </div>
     </header>
 
@@ -634,7 +640,7 @@
     <!-- ═══════════════════════════  FOOTER  ═══════════════════════════ -->
     <footer style="border-top: 1px solid var(--ink-2); padding: 0.85rem 1.5rem; text-align: center; margin-top: auto;">
         <span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--choco);">
-            Martabak Core &copy; 2026 &mdash; AES-256-CBC &middot; DES-CBC &middot; RC4
+            Martabak Core &copy; 2026 &mdash; AES-256-CBC &middot; DES-CBC &middot; RC4 &middot; RSA-2048 &middot; PKCS#7 PDF Sign
         </span>
     </footer>
 

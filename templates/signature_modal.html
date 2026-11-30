@@ -1,0 +1,95 @@
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<!--  TUGAS 3: MODAL PENANDATANGANAN PDF DIGITAL (PKCS#7 / CMS EMBEDDED)    -->
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<div id="sign-pdf-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="sign-pdf-modal-title">
+    <div class="modal-dialog stagger-in" style="max-width: 620px;">
+        <div class="modal-header">
+            <div>
+                <span style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted); text-transform: uppercase;">
+                    Tanda Tangan Digital &middot; ISO 32000-1 / PKCS#7
+                </span>
+                <h3 id="sign-pdf-modal-title" style="font-family: 'Young Serif', Georgia, serif; font-size: 1.35rem; color: var(--paper-primary); margin-top: 0.15rem;">
+                    Tandatangani Dokumen PDF
+                </h3>
+            </div>
+            <button type="button" onclick="closeSignPdfModal()" class="text-paper-muted hover:text-paper-primary p-1" aria-label="Tutup dialog">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        <div class="modal-body space-y-4">
+            <!-- Status Kunci RSA Penandatangan -->
+            <div id="sign-key-status-box" style="background: var(--cream-2); border: 1px solid var(--rule); padding: 0.85rem 1rem; border-radius: 2px;">
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                    <span style="font-family: 'Schibsted Grotesk', ui-sans-serif, sans-serif; font-size: 13px; font-weight: 600; color: var(--paper-primary);">
+                        Status Pasangan Kunci RSA Anda
+                    </span>
+                    <span id="sign-key-status-pill" class="status-pill status-pending">Memeriksa...</span>
+                </div>
+                <div id="sign-key-status-detail" style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--paper-muted); margin-top: 0.35rem; word-break: break-all;"></div>
+                <div id="sign-no-key-action" class="hidden mt-3">
+                    <button type="button" onclick="closeSignPdfModal(); openKeypairModal();" class="btn" style="padding: 0.5rem 0.9rem; font-size: 12.5px;">
+                        Bangkitkan Pasangan Kunci RSA Sekarang
+                    </button>
+                </div>
+            </div>
+
+            <!-- Form Penandatanganan -->
+            <form id="sign-pdf-form" class="space-y-4">
+                <div>
+                    <label for="sign-pdf-file" class="field-label">Dokumen PDF yang Akan Ditandatangani</label>
+                    <input type="file" id="sign-pdf-file" name="file" accept=".pdf,application/pdf" required
+                           style="width: 100%; font-family: 'Martian Mono', ui-monospace, monospace; font-size: 12px; background: var(--cream-2); border: 1px solid var(--rule); padding: 0.55rem 0.7rem; border-radius: 2px; color: var(--paper-primary);">
+                </div>
+
+                <div>
+                    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.25rem;">
+                        <label for="sign-private-key" class="field-label" style="margin-bottom: 0;">Kunci Privat RSA (.pem)</label>
+                        <label style="font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; color: var(--accent-dk); cursor: pointer; text-decoration: underline;">
+                            Muat dari file .pem
+                            <input type="file" id="sign-pem-file-loader" accept=".pem,.key,.txt" class="hidden" onchange="loadSignPemFile(this)">
+                        </label>
+                    </div>
+                    <textarea id="sign-private-key" name="private_key_pem" rows="4" required
+                              placeholder="-----BEGIN RSA PRIVATE KEY-----&#10;...&#10;-----END RSA PRIVATE KEY-----"
+                              style="width: 100%; font-family: 'Martian Mono', ui-monospace, monospace; font-size: 11px; background: var(--cream-2); border: 1px solid var(--rule); padding: 0.65rem; color: var(--paper-primary); border-radius: 2px; outline: none;"></textarea>
+                    <p style="font-size: 11.5px; color: var(--paper-muted); margin-top: 0.2rem;">
+                        Kunci privat hanya dipakai sementara di memori untuk membentuk tanda tangan PKCS#7 dan tidak pernah disimpan di server.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="sign-passphrase" class="field-label">Passphrase Kunci (Opsional)</label>
+                        <input type="password" id="sign-passphrase" name="passphrase" placeholder="Jika kunci terenkripsi"
+                               style="width: 100%; background: var(--cream-2); border: 1px solid var(--rule); padding: 0.5rem 0.7rem; font-size: 13px; border-radius: 2px; color: var(--paper-primary);">
+                    </div>
+                    <div>
+                        <label for="sign-location" class="field-label">Lokasi Penandatanganan</label>
+                        <input type="text" id="sign-location" name="location" value="{{ user.outlet_name if user and user.outlet_name else 'Martabak Core Vault' }}"
+                               style="width: 100%; background: var(--cream-2); border: 1px solid var(--rule); padding: 0.5rem 0.7rem; font-size: 13px; border-radius: 2px; color: var(--paper-primary);">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="sign-reason" class="field-label">Alasan / Tujuan Penandatanganan</label>
+                    <input type="text" id="sign-reason" name="reason" value="Dokumen resmi ditandatangani melalui Martabak Core"
+                           style="width: 100%; background: var(--cream-2); border: 1px solid var(--rule); padding: 0.5rem 0.7rem; font-size: 13px; border-radius: 2px; color: var(--paper-primary);">
+                </div>
+
+                <label style="display: flex; align-items: center; gap: 0.55rem; font-size: 13px; color: var(--paper-primary); cursor: pointer;">
+                    <input type="checkbox" id="sign-save-vault" name="save_to_vault" value="true">
+                    <span>Simpan juga salinan PDF bertanda tangan (terenkripsi AES-256) ke Brankas Saya</span>
+                </label>
+
+                <button type="submit" id="btn-sign-pdf-submit" class="btn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+                        <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+                    </svg>
+                    <span>Tandatangani &amp; Unduh PDF (PKCS#7 Embedded)</span>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>

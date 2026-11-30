@@ -206,3 +206,10 @@ def test_sign_existing_vault_pdf():
     assert verify_res.status_code == 200
     assert verify_res.json()["is_valid"] is True
     assert verify_res.json()["status"] == "VALID"
+
+
+def test_public_verify_html_page_renders_without_login():
+    resp = client.get("/verify")
+    assert resp.status_code == 200
+    assert "Verifikasi keabsahan" in resp.text
+    assert "/api/v1/signature/verify" in resp.text
